@@ -34,7 +34,7 @@ interface SidebarProps {
 /** Shared item styles (expanded and mini). */
 const itemBase = 'group relative flex items-center transition-colors duration-150';
 const itemActive = 'bg-grey-100 text-ink-primary font-bold';
-const itemIdle = 'text-ink-secondary font-medium hover:bg-grey-100 hover:text-ink-primary';
+const itemIdle = 'text-black font-medium hover:bg-grey-100 hover:text-black';
 const itemExpanded = `${itemBase} gap-4 rounded-lg px-3 min-h-11 text-sm`;
 const itemMini = `${itemBase} mx-auto h-11 w-11 justify-center rounded-lg`;
 
