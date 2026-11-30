@@ -20,14 +20,10 @@ import { ExpandableSearch } from '@/components/ui/ExpandableSearch';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
-<<<<<<< HEAD
-=======
 import { Iconify } from '@/components/Iconify';
 import { Can } from '@/components/Can';
 import { ImportFromCRMModal } from './components/ImportFromCRMModal';
 
-const PAGE_SIZE = 12;
->>>>>>> 90861f0 (access update)
 
 export function EmployeeDirectory() {
   const pageSize = useDefaultPaginationSize();

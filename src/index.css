@@ -7,8 +7,6 @@
  * Mapped in tailwind.config.ts; do not use raw values in components.
  */
 :root {
-<<<<<<< HEAD
-<<<<<<< HEAD
   /* DigiHRMS Pine (#285C48), blended with white and black per the brand scale. */
   --primary-lighter: 234 239 237;
   --primary-light: 180 198 191;
@@ -25,30 +23,6 @@
   --secondary-dark: 169 183 168;
   --secondary-darker: 139 151 139;
   --secondary-contrast: 13 18 31;
-=======
-  /* DigiHRMS brand: primary = teal (#0F766E), secondary = orange (#F97316) */
-  --primary-lighter: 204 251 241;
-  --primary-light: 94 234 212;
-  --primary-main: 15 118 110;
-  --primary-dark: 17 94 89;
-  --primary-darker: 19 78 74;
-  --primary-contrast: 255 255 255;
-=======
-  /* DigiHRMS brand: primary = teal (#0F766E), secondary = orange (#F97316) */
-  --primary-lighter: 204 251 241;
-  --primary-light: 94 234 212;
-  --primary-main: 15 118 110;
-  --primary-dark: 17 94 89;
-  --primary-darker: 19 78 74;
-  --primary-contrast: 255 255 255;
->>>>>>> 166c8fe1d0e85a018baf0c8ed18238b019be5c7e
-  --secondary-lighter: 255 237 213;
-  --secondary-light: 253 186 116;
-  --secondary-main: 249 115 22;
-  --secondary-dark: 194 65 12;
-  --secondary-darker: 124 45 18;
-  --secondary-contrast: 255 255 255;
->>>>>>> 9230ab5 (logo update)
   --info-lighter: 202 253 245;
   --info-light: 97 243 243;
   --info-main: 0 184 217;

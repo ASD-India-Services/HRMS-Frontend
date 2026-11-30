@@ -63,7 +63,6 @@ export default function Profile() {
   const isProfileEditRestricted = !isAdmin && !!hrSettings?.account_restrictions?.restrict_profile_edit;
   // If not restricted, user can edit profile
   const canEditProfile = !isProfileEditRestricted;
-  const isReadOnlyEmployee = !isAdmin;
 
   const startEditing = () => {
     if (isProfileEditRestricted) return;
