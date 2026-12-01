@@ -13,7 +13,7 @@ import { DataTable, FilterBar, Pagination, useFilterSync } from '@/components/Da
 import type { ColumnDef, FilterConfig } from '@/types/datatable';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { StatCard } from '@/components/ui/StatCard';
+import { DashboardMetricCard as StatCard } from '@/components/Dashboard/DashboardMetricCard';
 import { formatTime } from '@/utils/formatters';
 
 const ENDPOINT = '/api/v1/attendance/register/';
@@ -150,10 +150,10 @@ export default function AttendanceRegister() {
 
   return (
     <PageContainer>
-      <PageHeader title="Attendance Register" subtitle="Daily attendance record for all employees. Employees without check-in are shown as absent." />
+      <PageHeader title="Attendance Register" subtitle="Daily attendance record for all employees. Employees without check-in are shown as absent." className="!mb-0 !min-h-0" />
 
       {/* Summary Cards */}
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Total" value={totalEmployees} icon="employees" />
         <StatCard title="Present" value={presentCount} icon="attendance" />
         <StatCard title="Absent" value={absentCount} icon="leaveBlock" />

@@ -35,6 +35,8 @@ export interface WorkflowEngineProps<T> {
   showTimeline?: boolean;
   /** Timeline data endpoint */
   timelineEndpoint?: (id: string) => string;
+  /** Render the status badge with workflow actions. Defaults to true. */
+  showStatus?: boolean;
 }
 
 interface TransitionPayload {
@@ -46,6 +48,7 @@ export function WorkflowEngine<T>({
   config,
   record,
   invalidateKeys,
+  showStatus = true,
 }: WorkflowEngineProps<T>) {
   const queryClient = useQueryClient();
   const [activeTransition, setActiveTransition] = useState<WorkflowTransition | null>(null);
@@ -165,7 +168,7 @@ export function WorkflowEngine<T>({
     <div className="space-y-3">
       {/* Status badge and actions row */}
       <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge status={record.status} config={config} />
+        {showStatus && <StatusBadge status={record.status} config={config} />}
         <TransitionActions
           record={record}
           config={config}

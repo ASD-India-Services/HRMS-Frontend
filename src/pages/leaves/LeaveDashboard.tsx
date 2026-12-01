@@ -579,31 +579,32 @@ export default function LeaveDashboard() {
   );
 
   return (
-    <PageContainer>
+    <PageContainer className="-mt-[62px]">
       <PageHeader
         title="Leave Dashboard"
         subtitle="Leave requests, balances, holidays and leave analytics."
-        actions={
-          <>
-            {isAdmin && (
-              <IconButton icon="refresh" aria-label="Refresh requests" title="Refresh Requests" onClick={() => refetchAllApps()} />
-            )}
-            <ButtonLink to="/leaves/approvals" startIcon={<Iconify icon="leaveApprovals" />}>
-              Leave Approvals
-            </ButtonLink>
-          </>
-        }
+        className="mb-0 min-h-0"
       />
 
-      <Tabs
-        aria-label="Dashboard view"
-        value={dashboardView}
-        onChange={setDashboardView}
-        items={[
-          { value: 'admin', label: 'Admin Dashboard' },
-          { value: 'personal', label: 'Personal Dashboard' },
-        ]}
-      />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          aria-label="Dashboard view"
+          value={dashboardView}
+          onChange={setDashboardView}
+          items={[
+            { value: 'admin', label: 'Admin Dashboard' },
+            { value: 'personal', label: 'Personal Dashboard' },
+          ]}
+        />
+        <div className="flex shrink-0 items-center gap-2">
+          {isAdmin && (
+            <IconButton icon="refresh" aria-label="Refresh requests" title="Refresh Requests" onClick={() => refetchAllApps()} />
+          )}
+          <ButtonLink to="/leaves/approvals" startIcon={<Iconify icon="leaveApprovals" />}>
+            Leave Approvals
+          </ButtonLink>
+        </div>
+      </div>
 
       <div className="space-y-6">
         {/* Top cards */}

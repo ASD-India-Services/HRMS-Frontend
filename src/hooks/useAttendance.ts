@@ -74,14 +74,13 @@ export function getDeviceId(): string {
 /**
  * Hook for fetching today's attendance record.
  */
-export function useAttendanceToday() {
-  const today = new Date().toISOString().split('T')[0]
+export function useAttendanceToday(date = new Date().toISOString().split('T')[0]) {
 
   return useQuery<AttendanceRecord | null>({
-    queryKey: ['attendance', 'today', today],
+    queryKey: ['attendance', 'today', date],
     queryFn: async () => {
       const response = await api.get(ATTENDANCE.LIST, {
-        params: { date: today, mine: 'true' },
+        params: { date, mine: 'true' },
       })
       // API may return a list; take the first record for the current user
       const records = response.data?.results ?? response.data

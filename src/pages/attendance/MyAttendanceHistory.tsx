@@ -1,36 +1,30 @@
 /**
  * My Attendance History — Shows the logged-in employee's attendance records
- * with month navigation. Available to all roles with attendance.view permission.
+ * for a selected date range. Available to all roles with attendance.view permission.
  */
 
+import { useState } from 'react';
 import { HRMSTable } from '@/components/DataTable/HRMSTable';
-import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { Button } from '@/components/ui/Button';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
-import { StatCard } from '@/components/ui/StatCard';
+import { Input } from '@/components/ui/Input';
+import { DashboardMetricCard as StatCard } from '@/components/Dashboard/DashboardMetricCard';
 import { EmptyState } from '@/components/EmptyState';
 import { Iconify } from '@/components/Iconify';
 import { formatDate, formatTime } from '@/utils/formatters';
 
 export default function MyAttendanceHistory() {
-  const [monthOffset, setMonthOffset] = useState(0);
-
-  const currentMonth = useMemo(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + monthOffset);
-    return d;
-  }, [monthOffset]);
-
-  const monthParam = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
-  const monthLabel = currentMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const today = new Date();
+  const toDateInputValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const [fromDate, setFromDate] = useState(() => toDateInputValue(new Date(today.getFullYear(), today.getMonth(), 1)));
+  const [toDate, setToDate] = useState(() => toDateInputValue(today));
 
   const { data, isLoading } = useQuery({
-    queryKey: ['my-attendance-history', monthParam],
-    queryFn: () => api.get('/api/v1/attendance/', { params: { month: monthParam, mine: 'true' } }).then(r => {
+    queryKey: ['my-attendance-history', fromDate, toDate],
+    queryFn: () => api.get('/api/v1/attendance/', { params: { from_date: fromDate, to_date: toDate, mine: 'true' } }).then(r => {
       const d = r.data;
       return Array.isArray(d) ? d : d.results ?? [];
     }),
@@ -65,29 +59,36 @@ export default function MyAttendanceHistory() {
   }, 0);
 
   return (
-    <PageContainer maxWidth="lg">
-      <PageHeader title="My Attendance" subtitle="View your attendance history by month" />
+    <PageContainer>
+      <PageHeader title="My Attendance" subtitle="View your attendance history by date range" className="!mb-0 !min-h-0" />
 
-      {/* Month Navigation */}
-      <div className="flex items-center justify-between mb-6">
-        <Button variant="outlined" color="inherit"
-          onClick={() => setMonthOffset(o => o - 1)}
-          startIcon={<Iconify icon="arrow-left" />}
-        >
-          Prev
-        </Button>
-        <h2 className="text-lg font-semibold text-ink-primary">{monthLabel}</h2>
-        <Button variant="outlined" color="inherit"
-          onClick={() => setMonthOffset(o => o + 1)}
-          disabled={monthOffset >= 0}
-          endIcon={<Iconify icon="arrow-right" />}
-        >
-          Next
-        </Button>
+      {/* Date Range Filter */}
+      <div className="mb-6 flex flex-wrap items-end justify-end gap-4">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink-secondary">
+          <span>From</span>
+          <Input
+            type="date"
+            value={fromDate}
+            max={toDate}
+            onChange={(event) => setFromDate(event.target.value)}
+            aria-label="From date"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink-secondary">
+          <span>To</span>
+          <Input
+            type="date"
+            value={toDate}
+            min={fromDate}
+            max={toDateInputValue(today)}
+            onChange={(event) => setToDate(event.target.value)}
+            aria-label="To date"
+          />
+        </label>
       </div>
 
       {/* Stats Cards */}
-      <div className="mb-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard title="Present" value={presentDays} icon="success" />
         <StatCard title="Absent" value={absentDays} icon="error" />
         <StatCard title="On Leave" value={onLeaveDays} icon="leaves" />
@@ -102,7 +103,7 @@ export default function MyAttendanceHistory() {
         </div>
       ) : records.length === 0 ? (
         <Card>
-          <EmptyState module="attendance" title="No attendance records" description="No attendance records for this month" />
+          <EmptyState module="attendance" title="No attendance records" description="No attendance records for this date range" />
         </Card>
       ) : (
         <Card className="overflow-x-auto">
@@ -122,7 +123,7 @@ export default function MyAttendanceHistory() {
                 const hasAuto = r.sessions?.some((s: any) => s.is_auto_checkout);
 
                 return (
-                  <tr key={r.id} className="hover:bg-surface-neutral">
+                  <tr key={r.id}>
                     <td className="px-4 py-3 text-sm text-ink-primary font-medium">
                       {formatDate(r.attendance_date)}
                     </td>

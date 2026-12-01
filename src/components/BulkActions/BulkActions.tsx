@@ -5,7 +5,8 @@
  */
 
 import { HRMSTable } from '@/components/DataTable/HRMSTable';
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
@@ -33,6 +34,8 @@ export interface BulkActionsProps {
   importPermission?: string;
   /** Callback after successful import */
   onImportSuccess?: () => void;
+  /** Render a template download control beside the page's primary action. */
+  templateActionSlot?: boolean;
 }
 
 export function BulkActions({
@@ -43,6 +46,7 @@ export function BulkActions({
   exportPermission,
   importPermission,
   onImportSuccess,
+  templateActionSlot = false,
 }: BulkActionsProps) {
   const { hasPermission } = useHrmsPermissionsContext();
   const [showImportPanel, setShowImportPanel] = useState(false);
@@ -50,12 +54,25 @@ export function BulkActions({
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [templateTarget, setTemplateTarget] = useState<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Permission checks
   const canExport = !exportPermission || hasPermission(exportPermission);
   const canImport = !importPermission || hasPermission(importPermission);
   const showImport = !!importEndpoint && canImport;
+
+  useEffect(() => {
+    if (!templateActionSlot || !showImport) return;
+    const findTarget = () => {
+      const target = document.querySelector<HTMLElement>('[data-template-action-slot]');
+      setTemplateTarget((current) => current === target ? current : target);
+    };
+    findTarget();
+    const observer = new MutationObserver(findTarget);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [templateActionSlot, showImport]);
 
   // If user can't do either action, render nothing
   if (!canExport && !showImport) return null;
@@ -129,7 +146,7 @@ export function BulkActions({
   return (
     <div className="space-y-3">
       {/* Toolbar Row */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-wrap items-center gap-2">
         {/* Export Button */}
         {canExport && (
           <Button
@@ -161,39 +178,84 @@ export function BulkActions({
           </Button>
         )}
 
-        {/* Template Link */}
-        {showImport && (
-          <Button variant="outlined" color="inherit" startIcon={<Iconify icon="download" />} onClick={handleDownloadTemplate}>
-            Download Template
-          </Button>
-        )}
-
         {/* Export Error */}
         {exportError && (
           <span className="text-sm text-error-main">{exportError}</span>
         )}
       </div>
 
-      {/* Import Panel (collapsible) */}
+      {showImport && templateActionSlot && templateTarget && createPortal(
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={handleDownloadTemplate}
+            aria-label="Download import template"
+            title="Download import template"
+            className="!h-9 !w-9 !min-w-0 !px-0"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 9.00195C19.175 9.01406 20.3529 9.11051 21.1213 9.8789C22 10.7576 22 12.1718 22 15.0002V16.0002C22 18.8286 22 20.2429 21.1213 21.1215C20.2426 22.0002 18.8284 22.0002 16 22.0002H16H8C5.17157 22.0002 3.75736 22.0002 2.87868 21.1215C2 20.2429 2 18.8286 2 16.0002V15.0002C2 12.1718 2 10.7576 2.87868 9.87889C3.64706 9.11051 4.82497 9.01406 7 9.00195" />
+              <path strokeLinejoin="round" d="M12 2L12 15M15 11.5L12 15L9 11.5" />
+            </svg>
+          </Button>,
+          templateTarget,
+        )}
+
+      {/* Import dialog */}
       {showImportPanel && showImport && (
-        <div className="rounded-lg border border-divider bg-surface-neutral p-4">
-          <div className="flex flex-wrap items-center gap-3">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-primary/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !importMutation.isPending) setShowImportPanel(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="csv-import-title"
+            className="w-full max-w-lg rounded-2xl border border-divider bg-surface-paper p-6 shadow-z20"
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="csv-import-title" className="text-lg font-semibold text-ink-primary">Import CSV</h2>
+                <p className="mt-1 text-sm text-ink-secondary">Choose a CSV file to upload. Use the template to check the required columns.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportPanel(false)}
+                disabled={importMutation.isPending}
+                aria-label="Close import dialog"
+                className="rounded-md p-1 text-ink-secondary hover:bg-surface-neutral hover:text-ink-primary disabled:opacity-50"
+              >
+                <Iconify icon="close" width={20} />
+              </button>
+            </div>
+
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv"
+              accept=".csv,text/csv"
               onChange={handleFileChange}
-              className="block text-sm text-ink-secondary file:mr-3 file:rounded file:border-0 file:bg-primary-lighter file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-primary-dark hover:file:bg-primary-lighter"
+              className="sr-only"
               aria-label="Select CSV file to import"
             />
-            <Button
-              type="button"
-              onClick={handleUpload}
-              disabled={!file || importMutation.isPending}
-            >
-              {importMutation.isPending ? 'Uploading...' : 'Upload'}
-            </Button>
-          </div>
+            <div className="flex flex-col items-center rounded-xl border border-dashed border-divider bg-surface-neutral px-5 py-7 text-center">
+              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface-paper text-primary-main shadow-z1">
+                <Iconify icon="upload" width={22} />
+              </span>
+              <p className="max-w-full truncate text-sm font-medium text-ink-primary">{file?.name ?? 'No CSV file selected'}</p>
+              <p className="mt-1 text-xs text-ink-secondary">CSV files only</p>
+              <Button
+                type="button"
+                variant="outlined"
+                color="inherit"
+                className="mt-4"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importMutation.isPending}
+              >
+                {file ? 'Choose another file' : 'Choose CSV file'}
+              </Button>
+            </div>
 
           {/* Import Error */}
           {importMutation.isError && (
@@ -241,6 +303,15 @@ export function BulkActions({
               )}
             </div>
           )}
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="outlined" color="inherit" onClick={() => setShowImportPanel(false)} disabled={importMutation.isPending}>
+                Cancel
+              </Button>
+              <Button onClick={handleUpload} disabled={!file || importMutation.isPending}>
+                {importMutation.isPending ? 'Uploading...' : 'Upload CSV'}
+              </Button>
+            </div>
+          </section>
         </div>
       )}
     </div>
