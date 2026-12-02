@@ -19,10 +19,12 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { usePermissions, useUser } from '@platform/auth-sdk';
 import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
-import { getFilteredNavigation, type NavGroup } from '@/config/navigation';
+import { getFilteredNavigation, navigationConfig, type NavGroup } from '@/config/navigation';
 import { Iconify } from '@/components/Iconify';
 import { IconButton } from '@/components/ui/Button';
 import { NavIcon } from './NavIcon';
+import digiHrmsMark from '@/assets/Icon just logo.png';
+import digiHrmsWordmark from '@/assets/Icon.png';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -82,32 +84,36 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
     [effectiveHasPermission, effectiveHasFeature],
   );
 
-  const matchesGroup = (group: NavGroup) =>
-    group.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'));
+  // Resolve a single module for the current path. Exact sidebar links take
+  // precedence; for detail routes, use the longest route-boundary prefix.
+  const routeGroupLabel = navigationConfig
+    .flatMap((group) => group.items.map((item) => ({ group, href: item.href })))
+    .filter(({ href }) =>
+      location.pathname === href || (href !== '/' && location.pathname.startsWith(`${href}/`)),
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0]?.group.label;
+  const visibleGroupLabels = visibleGroups.map((group) => group.label).join('|');
 
   // Keep the current module expanded by default, with the other modules collapsed.
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     visibleGroups.forEach((g) => {
-      initial[g.label] = matchesGroup(g);
+      initial[g.label] = g.label === routeGroupLabel;
     });
     return initial;
   });
+  const [selectedGroupLabel, setSelectedGroupLabel] = useState(routeGroupLabel);
 
   // Ensure active route's group stays expanded upon route changes. Use the
   // label as the dependency because getFilteredNavigation returns a new array
   // on each render; depending on that array causes an update loop.
-  const activeGroupLabel = visibleGroups.find((g) =>
-      g.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'))
-    )?.label;
-
   useEffect(() => {
-    if (activeGroupLabel) {
-      setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === activeGroupLabel])));
-    }
-  }, [activeGroupLabel]);
+    setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === routeGroupLabel])));
+    setSelectedGroupLabel(routeGroupLabel);
+  }, [routeGroupLabel, visibleGroupLabels]);
 
   const toggleGroup = (label: string) => {
+    setSelectedGroupLabel(label);
     if (isCollapsed) {
       onToggleCollapse();
       setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === label])));
@@ -118,10 +124,6 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
       [label]: !prev[label],
     }));
   };
-
-  /** Check if any item in a group is active */
-  const isGroupActive = (group: NavGroup) =>
-    group.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'));
 
   return (
     <>
@@ -148,22 +150,27 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
       >
         {/* Logo area */}
         <div className={`flex h-header shrink-0 items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
-          <div className="flex items-center gap-3 overflow-hidden">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-main shadow-primary">
-              <span className="text-sm font-bold text-primary-contrast">D</span>
-            </div>
-            {!isCollapsed && (
-              <span className="text-lg font-bold tracking-tight text-ink-primary">DigiHRMS</span>
-            )}
-          </div>
-          {!isCollapsed && (
-            <IconButton
-              icon="chevron-right"
-              size="small"
-              onClick={onToggleCollapse}
-              className="hidden !h-8 !w-8 !rounded-full !border !border-divider !bg-surface-paper !text-ink-secondary !shadow-sm hover:!bg-surface-subtle md:inline-flex"
-              aria-label="Collapse sidebar"
+          {isCollapsed ? (
+            <img
+              src={digiHrmsMark}
+              alt="Digi HRMS"
+              className="h-10 w-10 object-contain"
             />
+          ) : (
+            <>
+              <img
+                src={digiHrmsWordmark}
+                alt="Digi HRMS"
+                className="h-10 w-[210px] object-contain object-left"
+              />
+              <IconButton
+                icon="chevron-right"
+                size="small"
+                onClick={onToggleCollapse}
+                className="hidden !h-8 !w-8 flex-shrink-0 !rounded-full !border !border-divider !bg-surface-paper !text-ink-secondary !shadow-sm hover:!bg-surface-subtle md:inline-flex"
+                aria-label="Collapse sidebar"
+              />
+            </>
           )}
         </div>
 
@@ -188,7 +195,7 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
             )}
             {visibleGroups.map((group, groupIdx) => {
               const groupExpanded = Boolean(expandedGroups[group.label]);
-              const groupActive = isGroupActive(group);
+              const groupActive = group.label === selectedGroupLabel;
 
               return (
                 <div key={group.label}>
@@ -201,10 +208,13 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
                     <NavLink
                       to={group.items[0].href}
                       end
-                      onClick={onClose}
-                      className={({ isActive }) => isCollapsed
-                        ? `${itemMini} ${isActive ? itemActive : itemIdle}`
-                        : `${itemExpanded} ${isActive ? itemActive : itemIdle}`
+                      onClick={() => {
+                        setSelectedGroupLabel(group.label);
+                        onClose();
+                      }}
+                      className={isCollapsed
+                        ? `${itemMini} ${groupActive ? itemActive : itemIdle}`
+                        : `${itemExpanded} ${groupActive ? itemActive : itemIdle}`
                       }
                       aria-label={isCollapsed ? group.label : undefined}
                     >
