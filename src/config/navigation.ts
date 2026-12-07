@@ -8,6 +8,8 @@
  * Requirements: 11.1, 11.2, 16.1, 16.2, 16.3, 16.4, 16.5
  */
 
+import type { AccessibilityFeatureKey } from '@/hooks/useHrmsPermissions';
+
 export interface NavItem {
   /** Display label in the sidebar */
   label: string;
@@ -21,6 +23,8 @@ export interface NavItem {
   requiredAnyPermission?: string[] | null;
   /** Feature flag key required to access this module (null = always visible) */
   featureFlag?: string | null;
+  /** Accessibility restriction key from Settings -> Accessibility */
+  requiredAccessibility?: AccessibilityFeatureKey;
 }
 
 export interface NavGroup {
@@ -102,6 +106,7 @@ const ICONS = {
   helpdesk: 'helpdesk',
   faqs: 'faqs',
   policies: 'policies',
+  announcements: 'announcements',
   meetings: 'meetings',
   bonusPoints: 'bonusPoints',
   summary: 'summary',
@@ -122,7 +127,7 @@ export const navigationConfig: NavGroup[] = [
     icon: 'custom:people',
     items: [
       { label: 'Employees', href: '/employees', icon: ICONS.employees, requiredPermission: 'employees.view', featureFlag: 'employees_enabled' },
-      { label: 'Org Chart', href: '/org-chart', icon: ICONS.orgChart, requiredPermission: 'employees.view', featureFlag: 'employees_enabled' },
+      { label: 'Org Chart', href: '/org-chart', icon: ICONS.orgChart, requiredPermission: 'employees.view', requiredAccessibility: 'can_view_org_chart', featureFlag: 'employees_enabled' },
       { label: 'Departments', href: '/departments', icon: ICONS.departments, requiredPermission: 'departments.view', featureFlag: 'employees_enabled' },
       { label: 'Designations', href: '/designations', icon: ICONS.designations, requiredPermission: 'designations.view', featureFlag: 'employees_enabled' },
       { label: 'Grades', href: '/employee-grades', icon: ICONS.grades, requiredPermission: 'employee_grades.view', featureFlag: 'employees_enabled' },
@@ -254,6 +259,7 @@ export const navigationConfig: NavGroup[] = [
       { label: 'Document Requests', href: '/document-requests', icon: ICONS.employeeDocuments, requiredPermission: 'document_requests.view', requiredAnyPermission: ['document_requests.view', 'documents.view'] },
       { label: 'Appointment Letters', href: '/appointment-letters', icon: ICONS.appointmentLetters, requiredPermission: 'appointment_letters.view' },
       { label: 'Policies', href: '/policies', icon: ICONS.policies, requiredPermission: 'policies.view', requiredAnyPermission: ['policies.view', 'documents.view'], featureFlag: null },
+      { label: 'Announcements', href: '/announcements', icon: ICONS.announcements, requiredPermission: 'announcements.view', featureFlag: null },
     ],
   },
   {
@@ -279,18 +285,9 @@ export const navigationConfig: NavGroup[] = [
     ],
   },
   {
-    label: 'Permissions',
-    icon: 'custom:permissions',
-    items: [
-      { label: 'Dashboard', href: '/permissions/dashboard', icon: ICONS.dashboard, requiredPermission: 'roles.manage', featureFlag: null },
-      { label: 'Roles & Permissions', href: '/admin/roles', icon: ICONS.settings, requiredPermission: 'roles.manage', featureFlag: null },
-    ],
-  },
-  {
     label: 'Admin',
     icon: 'custom:admin',
     items: [
-      { label: 'Dashboard', href: '/admin/permissions/dashboard', icon: ICONS.dashboard, requiredPermission: 'roles.manage', featureFlag: null },
       { label: 'Roles & Permissions', href: '/admin/roles', icon: ICONS.settings, requiredPermission: 'roles.manage', featureFlag: null },
       { label: 'Settings', href: '/settings/general-settings', icon: ICONS.settings, requiredPermission: 'hr_settings.view', featureFlag: null },
       {
@@ -316,6 +313,7 @@ export const allNavItems: NavItem[] = navigationConfig.flatMap((g) => g.items);
 export function getFilteredNavigation(
   hasPermission: (perm: string) => boolean,
   hasFeature: (flag: string) => boolean,
+  canAccessFeature?: (key: AccessibilityFeatureKey) => boolean,
 ): NavGroup[] {
   return navigationConfig
     .map((group) => ({
@@ -326,6 +324,10 @@ export function getFilteredNavigation(
           if (!item.requiredAnyPermission.some((p) => hasPermission(p))) return false;
         } else if (item.requiredPermission) {
           if (!hasPermission(item.requiredPermission)) return false;
+        }
+        // Check accessibility restriction
+        if (item.requiredAccessibility && canAccessFeature && !canAccessFeature(item.requiredAccessibility)) {
+          return false;
         }
         // Check feature flag
         if (item.featureFlag && !hasFeature(item.featureFlag)) return false;

@@ -727,9 +727,6 @@ export default function Profile() {
                   onChange={(e) => handleNoticeDaysChange(parseInt(e.target.value, 10) || 0)}
                   required
                 />
-                <p className="text-xs text-ink-disabled mt-1">
-                  Auto-filled from Settings ({hrSettings?.notice_period_days ?? 30} days configured).
-                </p>
               </div>
 
               <div>
@@ -741,7 +738,6 @@ export default function Profile() {
                   value={resignationForm.requested_relieving_date}
                   onChange={(e) => setResignationForm((prev) => ({ ...prev, requested_relieving_date: e.target.value }))}
                 />
-                <p className="text-xs text-ink-disabled mt-1">Calculated based on resignation date + notice period</p>
               </div>
 
               <div>

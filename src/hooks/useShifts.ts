@@ -10,6 +10,7 @@ import type {
   ShiftType,
   ShiftAssignmentFilters,
   PaginatedShiftAssignmentResponse,
+  PaginatedShiftScheduleResponse,
 } from '@/types/shift';
 
 // --- Fetch Functions ---
@@ -78,5 +79,24 @@ export function useWeeklyShiftSchedule(employeeId: string, weekStartDate: string
         page_size: 50,
       }),
     enabled: !!employeeId && !!weekStartDate,
+  });
+}
+
+async function fetchMyShiftSchedules(): Promise<PaginatedShiftScheduleResponse> {
+  const response = await api.get<PaginatedShiftScheduleResponse>(
+    '/api/v1/shifts/schedules/',
+    { params: { mine: 'true', is_active: 'true', page_size: 50 } },
+  );
+  return response.data;
+}
+
+/**
+ * Fetch active HR-configured shift schedules applying to the current user
+ * (either assigned directly to the employee or to their department).
+ */
+export function useMyShiftSchedules() {
+  return useQuery({
+    queryKey: ['shift-schedules', 'mine'],
+    queryFn: fetchMyShiftSchedules,
   });
 }

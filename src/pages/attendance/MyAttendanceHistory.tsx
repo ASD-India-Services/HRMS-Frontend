@@ -13,7 +13,6 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { DashboardMetricCard as StatCard } from '@/components/Dashboard/DashboardMetricCard';
 import { EmptyState } from '@/components/EmptyState';
-import { Iconify } from '@/components/Iconify';
 import { formatDate, formatTime } from '@/utils/formatters';
 
 export default function MyAttendanceHistory() {
@@ -120,7 +119,6 @@ export default function MyAttendanceHistory() {
             <tbody className="divide-y divide-divider bg-surface-paper">
               {records.map((r: any) => {
                 const sessionCount = r.sessions?.length || r.total_sessions_count || (r.check_in ? 1 : 0);
-                const hasAuto = r.sessions?.some((s: any) => s.is_auto_checkout);
 
                 return (
                   <tr key={r.id}>
@@ -137,14 +135,6 @@ export default function MyAttendanceHistory() {
                         {sessionCount > 1 && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary-lighter text-secondary-dark">
                             {sessionCount} sessions
-                          </span>
-                        )}
-                        {hasAuto && (
-                          <span
-                            title="Contains auto check-out session"
-                            className="inline-flex items-center px-1.5 gap-0.5 py-0.5 rounded text-[10px] font-semibold bg-warning-lighter text-warning-dark"
-                          >
-                            <Iconify icon="refresh" width={12} /> Auto
                           </span>
                         )}
                       </div>

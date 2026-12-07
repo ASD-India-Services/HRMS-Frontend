@@ -60,7 +60,8 @@ export interface JobApplicant {
   job_opening: {
     id: string;
     title: string;
-  };
+  } | null;
+  job_opening_title?: string | null;
   stage?: string | null;
   stage_name?: string | null;
   stage_color?: string | null;
@@ -76,21 +77,30 @@ export interface JobApplicant {
 
 export interface Interview {
   id: string;
-  applicant: {
-    id: string;
-    name: string;
-  };
-  job_opening: {
+  applicant:
+    | {
+        id: string;
+        name: string;
+      }
+    | string;
+  applicant_name?: string | null;
+  job_opening?: {
     id: string;
     title: string;
   };
-  interviewer: {
-    id: number;
-    first_name: string;
-    last_name: string;
-  };
-  scheduled_date: string;
-  scheduled_time: string;
+  job_opening_title?: string | null;
+  interviewer:
+    | {
+        id: number;
+        first_name: string;
+        last_name: string;
+      }
+    | string
+    | null;
+  interviewer_name?: string | null;
+  scheduled_at?: string;
+  scheduled_date?: string;
+  scheduled_time?: string;
   duration_minutes: number;
   status: 'scheduled' | 'completed' | 'cancelled';
   feedback?: string;

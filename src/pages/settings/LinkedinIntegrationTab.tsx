@@ -97,9 +97,6 @@ export function LinkedinIntegrationTab() {
             {copied ? 'Copied' : 'Copy'}
           </Button>
         </div>
-        <p className="text-xs text-ink-secondary">
-          Add this redirect URI to your LinkedIn App under <strong>Auth &gt; OAuth 2.0 settings</strong>.
-        </p>
       </div>
 
       {/* API Credentials */}

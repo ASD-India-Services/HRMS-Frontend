@@ -268,9 +268,6 @@ export default function LossOfPay() {
             />
             <span className="text-sm font-medium text-ink-primary">Enable Loss of Pay</span>
           </label>
-          <p className="ml-7 mt-1 text-xs text-ink-secondary">
-            When enabled, employees can apply for LOP leave. Configure deduction rates below.
-          </p>
         </div>
         {/* ─── Default Policy Settings ─────────────────────────── */}
 <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -287,9 +284,6 @@ export default function LossOfPay() {
       placeholder="e.g. 500"
       required
     />
-    <p className="mt-1 text-xs text-ink-secondary">
-      Amount deducted per day of LOP. Used when no specific rate applies.
-    </p>
   </div>
 
   <div>
@@ -304,9 +298,6 @@ export default function LossOfPay() {
       step="0.5"
       placeholder="Leave blank for unlimited"
     />
-    <p className="mt-1 text-xs text-ink-secondary">
-      Maximum LOP days allowed per year. Leave blank for unlimited.
-    </p>
   </div>
 </div>
 

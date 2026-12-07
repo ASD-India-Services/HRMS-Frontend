@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { InfoIcon, CheckIcon, LoaderIcon, AlertCircleIcon } from './SettingsIcons';
 import { useHRSettings, useUpdateHRSettings } from '@/hooks/useHRSettings';
-import { Button, IconButton, Switch } from '@/components/ui/Button';
+import { Button, ButtonLink, IconButton, Switch } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { Iconify } from '@/components/Iconify';
 
 // Reusable iOS/Android-style pill toggle switch
 function SwitchToggle({
@@ -21,11 +23,18 @@ function SwitchToggle({
 }
 
 export function GeneralSettingsTab() {
+  const location = useLocation();
   const { data: settings, isLoading, isError, error } = useHRSettings();
   const updateMutation = useUpdateHRSettings();
 
-  // 1. Announcement Expire state
+  // 1. Announcement Configuration state
   const [expireDays, setExpireDays] = useState<number>(30);
+  const [announcementSettings, setAnnouncementSettings] = useState({
+    hide_expired_announcements: true,
+    disable_comments: false,
+    show_on_dashboard: true,
+    allow_attachments: true,
+  });
   const [expireSaving, setExpireSaving] = useState(false);
   const [expireSaved, setExpireSaved] = useState(false);
 
@@ -118,6 +127,15 @@ export function GeneralSettingsTab() {
       if (settings.announcement_expire_days !== undefined) {
         setExpireDays(settings.announcement_expire_days);
       }
+      if (settings.announcement_settings) {
+        setAnnouncementSettings({
+          hide_expired_announcements:
+            settings.announcement_settings.hide_expired_announcements ?? true,
+          disable_comments: !!settings.announcement_settings.disable_comments,
+          show_on_dashboard: settings.announcement_settings.show_on_dashboard ?? true,
+          allow_attachments: settings.announcement_settings.allow_attachments ?? true,
+        });
+      }
       if (settings.default_pagination_size !== undefined) {
         setPagination(settings.default_pagination_size);
       }
@@ -163,13 +181,24 @@ export function GeneralSettingsTab() {
     }
   }, [settings]);
 
-  // Save 1. Announcement Expire
+  // Scroll to #announcement-config when navigated from Announcements page
+  useEffect(() => {
+    if (location.hash === '#announcement-config') {
+      const el = document.getElementById('announcement-config');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [location.hash, isLoading]);
+
+  // Save 1. Announcement Configuration
   const handleSaveExpireDays = async () => {
     setExpireSaving(true);
     setExpireSaved(false);
     try {
       await updateMutation.mutateAsync({
         announcement_expire_days: Number(expireDays) || 30,
+        announcement_settings: announcementSettings,
       });
       setExpireSaved(true);
       setTimeout(() => setExpireSaved(false), 3000);
@@ -345,10 +374,25 @@ export function GeneralSettingsTab() {
 
   return (
     <div className="space-y-10 divide-y divide-divider">
-      {/* ─── 1. Announcement Expire ────────────────────────────────────── */}
-      <section className="space-y-4 pt-1 first:pt-0">
-        <div>
-          <h2 className="text-lg font-semibold text-ink-primary">Announcement Expire</h2>
+      {/* ─── 1. Announcement Configuration ─────────────────────────────── */}
+      <section id="announcement-config" className="space-y-4 pt-1 first:pt-0 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-ink-primary">Announcement Configuration</h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Control default expiration, dashboard visibility, attachments, and comments for company announcements.
+            </p>
+          </div>
+          <ButtonLink
+            to="/announcements"
+            variant="outlined"
+            color="inherit"
+            size="small"
+            startIcon={<Iconify icon="announcements" />}
+            endIcon={<Iconify icon="arrow-right" />}
+          >
+            Open Announcements
+          </ButtonLink>
         </div>
 
         <div>
@@ -371,26 +415,91 @@ export function GeneralSettingsTab() {
               onChange={(e) => setExpireDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
               className="w-48"
             />
-            <Button
-              type="button"
-              onClick={handleSaveExpireDays}
-              disabled={expireSaving}
-            >
-              {expireSaving ? (
-                <>
-                  <LoaderIcon className="mr-2 h-4 w-4" /> Saving...
-                </>
-              ) : (
-                'Save Changes'
-              )}
-            </Button>
-
-            {expireSaved && (
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success-main">
-                <CheckIcon className="h-4 w-4" /> Saved successfully
-              </span>
-            )}
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-divider px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-ink-primary">Hide Expired Announcements</p>
+              <p className="text-xs text-ink-secondary">
+                Automatically hide expired notices from employee feeds.
+              </p>
+            </div>
+            <SwitchToggle
+              checked={announcementSettings.hide_expired_announcements}
+              onChange={(val) =>
+                setAnnouncementSettings((prev) => ({ ...prev, hide_expired_announcements: val }))
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-divider px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-ink-primary">Disable Comments Globally</p>
+              <p className="text-xs text-ink-secondary">
+                Prevent employees from posting comments on announcements.
+              </p>
+            </div>
+            <SwitchToggle
+              checked={announcementSettings.disable_comments}
+              onChange={(val) =>
+                setAnnouncementSettings((prev) => ({ ...prev, disable_comments: val }))
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-divider px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-ink-primary">Show on Dashboard</p>
+              <p className="text-xs text-ink-secondary">
+                Display active company announcements on employee &amp; manager dashboards.
+              </p>
+            </div>
+            <SwitchToggle
+              checked={announcementSettings.show_on_dashboard}
+              onChange={(val) =>
+                setAnnouncementSettings((prev) => ({ ...prev, show_on_dashboard: val }))
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-divider px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-ink-primary">Allow File Attachments</p>
+              <p className="text-xs text-ink-secondary">
+                Allow attaching PDFs or images when creating announcements.
+              </p>
+            </div>
+            <SwitchToggle
+              checked={announcementSettings.allow_attachments}
+              onChange={(val) =>
+                setAnnouncementSettings((prev) => ({ ...prev, allow_attachments: val }))
+              }
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 pt-1">
+          <Button
+            type="button"
+            onClick={handleSaveExpireDays}
+            disabled={expireSaving}
+          >
+            {expireSaving ? (
+              <>
+                <LoaderIcon className="mr-2 h-4 w-4" /> Saving...
+              </>
+            ) : (
+              'Save Changes'
+            )}
+          </Button>
+
+          {expireSaved && (
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success-main">
+              <CheckIcon className="h-4 w-4" /> Saved successfully
+            </span>
+          )}
         </div>
       </section>
 

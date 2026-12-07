@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Pagination } from '@/components/DataTable';
 import { formatDate } from '@/utils/formatters';
+import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
 
 const statusStyles: Record<string, string> = {
   active: 'bg-success-lighter text-success-dark',
@@ -45,6 +46,8 @@ const employmentTypeLabels: Record<string, string> = {
 };
 
 export function EmployeeDirectory() {
+  const { canAccessFeature } = useHrmsPermissionsContext();
+  const canViewDetailed = canAccessFeature('default_employee_detailed_view');
   const defaultPageSize = useDefaultPaginationSize();
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const queryClient = useQueryClient();
@@ -208,9 +211,13 @@ export function EmployeeDirectory() {
                 return (
                   <tr key={employee.id}>
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-ink-primary">
-                      <Link to={`/employees/${employee.id}`} className="hover:text-primary-main">
-                        {employeeName || '—'}
-                      </Link>
+                      {canViewDetailed ? (
+                        <Link to={`/employees/${employee.id}`} className="hover:text-primary-main">
+                          {employeeName || '—'}
+                        </Link>
+                      ) : (
+                        <span>{employeeName || '—'}</span>
+                      )}
                       {employee.email && <p className="mt-0.5 text-xs font-normal text-ink-secondary">{employee.email}</p>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-ink-primary">{employee.employee_id || '—'}</td>
@@ -225,7 +232,11 @@ export function EmployeeDirectory() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm">
-                      <Link to={`/employees/${employee.id}`} className="font-medium text-primary-main hover:text-primary-dark">View</Link>
+                      {canViewDetailed ? (
+                        <Link to={`/employees/${employee.id}`} className="font-medium text-primary-main hover:text-primary-dark">View</Link>
+                      ) : (
+                        <span className="text-xs text-ink-disabled">Restricted</span>
+                      )}
                     </td>
                   </tr>
                 );

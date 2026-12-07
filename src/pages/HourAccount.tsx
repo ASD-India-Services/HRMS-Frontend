@@ -193,7 +193,8 @@ export function getWeeksForMonth(
 }
 
 export default function HourAccountPage() {
-  const { hasPermission } = useHrmsPermissionsContext();
+  const { hasPermission, dataScope, roleName } = useHrmsPermissionsContext();
+  const isSelfOnly = dataScope === 'self' || (roleName || '').toLowerCase().trim() === 'employee';
   const canCreate = hasPermission('hour_account.create');
   const canEdit = hasPermission('hour_account.edit');
   const canDelete = hasPermission('hour_account.delete');
@@ -426,6 +427,7 @@ export default function HourAccountPage() {
   // Construct query params
   const queryParams: HourAccountFilterParams = useMemo(() => {
     const params: HourAccountFilterParams = {};
+    if (isSelfOnly) params.mine = 'true';
     if (search.trim()) params.search = search.trim();
     if (selectedYear) params.year = selectedYear;
     if (filterMonth) params.month = filterMonth;
@@ -470,6 +472,7 @@ export default function HourAccountPage() {
     filterPendingLte,
     filterOtGte,
     filterOtLte,
+    isSelfOnly,
   ]);
 
   // Fetch Hour Accounts
@@ -1172,7 +1175,8 @@ export default function HourAccountPage() {
             {/* Filter Popover */}
             {showFilterPopover && (
               <div className="absolute right-0 mt-2 w-80 sm:w-[480px] max-h-[85vh] overflow-y-auto bg-surface-paper border border-divider rounded-lg shadow-2xl z-50 p-4 divide-y divide-divider">
-                {/* Accordion: Work Info */}
+                {/* Accordion: Work Info (hidden for self-only employee accounts) */}
+                {!isSelfOnly && (
                 <div className="pb-3 mb-1">
                   <Button variant="text" color="inherit" onClick={() => setFilterWorkInfoOpen(!filterWorkInfoOpen)} className="w-full !justify-between" endIcon={<Iconify icon="chevron-down" className={`transition-transform ${filterWorkInfoOpen ? 'rotate-180' : ''}`} />}>Work Info</Button>
 
@@ -1311,6 +1315,7 @@ export default function HourAccountPage() {
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Accordion: Attendance */}
                 <div className="py-3">
@@ -1621,7 +1626,10 @@ export default function HourAccountPage() {
                     setShowGroupByPopover(false);
                   }}
                 >
-                  {GROUP_BY_OPTIONS.map((opt) => (
+                  {(isSelfOnly
+                    ? GROUP_BY_OPTIONS.filter((opt) => ['', 'month', 'year'].includes(opt.value))
+                    : GROUP_BY_OPTIONS
+                  ).map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>

@@ -431,10 +431,6 @@ export default function ShiftSchedules() {
                     </option>
                   ))}
                 </Select>
-                <p className="mt-1 text-xs text-ink-disabled">
-                  The location&apos;s strict/warn mode is set in Geo Locations and
-                  applies automatically. Editing that location updates this instantly.
-                </p>
               </div>
 
               {/* Date Range */}

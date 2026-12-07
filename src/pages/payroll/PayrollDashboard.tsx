@@ -20,17 +20,24 @@ import { DashboardSectionHeading } from '@/components/Dashboard/DashboardSection
 import { DonutChart, ChartCard, ChartTooltip, AXIS_PROPS, getChartTheme } from '@/components/ui/Chart';
 import { EmptyState } from '@/components/EmptyState';
 import { Iconify } from '@/components/Iconify';
-import { formatDate } from '@/utils/formatters';
+import { formatCurrency, formatDate } from '@/utils/formatters';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 interface SalarySlip {
   id: string;
   employee_name?: string;
-  employee?: string;
+  employee?: string | { id: string; first_name?: string; last_name?: string };
+  month?: number;
+  year?: number;
+  payment_date?: string | null;
   posting_date?: string;
-  pay_period_start?: string;
-  pay_period_end?: string;
   gross_pay?: number | string;
   net_pay?: number | string;
+  total_deductions?: number | string;
   total_deduction?: number | string;
   status?: string;
 }
@@ -39,11 +46,17 @@ interface PayrollEntry {
   id: string;
   title?: string;
   name?: string;
+  month?: number;
+  year?: number;
   start_date?: string;
   end_date?: string;
   posting_date?: string;
+  processed_at?: string | null;
+  created_at?: string;
   status?: 'draft' | 'submitted' | 'approved' | 'disbursed' | string;
+  total_employees?: number;
   number_of_employees?: number;
+  total_amount?: number | string;
   total_gross_pay?: number | string;
   total_net_pay?: number | string;
 }
@@ -117,8 +130,10 @@ export default function PayrollDashboard() {
 
   // Metrics
   const totalNetPay = slips.reduce((sum, s) => sum + (Number(s.net_pay) || 0), 0);
-  const totalGrossPay = slips.reduce((sum, s) => sum + (Number(s.gross_pay) || 0), 0);
-  const totalDeductions = slips.reduce((sum, s) => sum + (Number(s.total_deduction) || 0), 0);
+  const totalDeductions = slips.reduce(
+    (sum, s) => sum + (Number(s.total_deductions ?? s.total_deduction) || 0),
+    0,
+  );
 
   const totalSlipsCount = slipsData && 'count' in slipsData && typeof slipsData.count === 'number'
     ? slipsData.count
@@ -130,24 +145,15 @@ export default function PayrollDashboard() {
 
   const activeStructuresCount = structures.length;
 
-  // Breakdown chart
+  // Breakdown chart (real net pay + deductions totaling gross pay)
   const costBreakdownData = [
     { name: 'Net Pay (Disbursed)', value: Math.round(totalNetPay), color: 'rgb(var(--success-main))' },
-    { name: 'Deductions (PF/Tax/ESI)', value: Math.round(totalDeductions), color: 'rgb(var(--warning-main))' },
-    { name: 'Employer Contribution', value: Math.max(0, Math.round((totalGrossPay - totalNetPay) * 0.5)), color: 'rgb(var(--info-main))' },
+    { name: 'Total Deductions', value: Math.round(totalDeductions), color: 'rgb(var(--warning-main))' },
   ];
   const costBreakdownEmpty = costBreakdownData.every((d) => d.value === 0);
 
   const chartTrend = trendData?.data ?? [];
   const recentRuns = runs.slice(0, 5);
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(val);
-  };
 
   const isLoading = slipsLoading || runsLoading || trendLoading;
 
@@ -211,9 +217,9 @@ export default function PayrollDashboard() {
           {/* 6-Month Payroll Expense Trend */}
           <ChartCard
             title="6-Month Payroll Expense Trend"
-            subtitle="Monthly net compensation disbursement trajectory (INR ₹)"
+            subtitle="Monthly net compensation disbursement trajectory"
             isLoading={trendLoading}
-            isEmpty={chartTrend.length === 0}
+            isEmpty={chartTrend.length === 0 || chartTrend.every((p) => p.value === 0)}
           >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartTrend}>
@@ -278,29 +284,39 @@ export default function PayrollDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-divider">
-                    {recentRuns.map((run) => (
-                      <tr key={run.id} className="transition-colors hover:bg-surface-neutral/60">
-                        <td className="px-4 py-3 font-medium text-ink-primary">
-                          {run.title || run.name || `Payroll Run #${run.id.slice(0, 6)}`}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-secondary">
-                          {run.number_of_employees || '—'} staff
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs text-ink-secondary">
-                          {formatDate(run.posting_date || run.start_date)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex items-center rounded bg-success-lighter px-2 py-0.5 text-xs font-semibold capitalize text-success-dark">
-                            {run.status || 'Completed'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <ButtonLink to="/payroll/runs" variant="text" size="small">
-                            Details
-                          </ButtonLink>
-                        </td>
-                      </tr>
-                    ))}
+                    {recentRuns.map((run) => {
+                      const periodTitle =
+                        run.title ||
+                        run.name ||
+                        (run.month && run.year
+                          ? `${MONTH_NAMES[run.month - 1] || `Month ${run.month}`} ${run.year}`
+                          : `Payroll Run #${run.id.slice(0, 6)}`);
+                      const staffCount = run.total_employees ?? run.number_of_employees;
+                      const runDate = run.processed_at || run.posting_date || run.start_date || run.created_at;
+                      return (
+                        <tr key={run.id} className="transition-colors hover:bg-surface-neutral/60">
+                          <td className="px-4 py-3 font-medium text-ink-primary">
+                            {periodTitle}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-ink-secondary">
+                            {staffCount !== undefined ? `${staffCount} staff` : '—'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-ink-secondary">
+                            {formatDate(runDate)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="inline-flex items-center rounded bg-success-lighter px-2 py-0.5 text-xs font-semibold capitalize text-success-dark">
+                              {run.status || 'Completed'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <ButtonLink to="/payroll/runs" variant="text" size="small">
+                              Details
+                            </ButtonLink>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </HRMSTable>
               </div>

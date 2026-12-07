@@ -722,4 +722,19 @@ export const MEETINGS = {
   QUESTION_TEMPLATES: '/api/v1/question-templates/',
 } as const;
 
+// ─── Announcements ───────────────────────────────────────────────────────────
+
+export const ANNOUNCEMENTS = {
+  LIST: '/api/v1/announcements/',
+  CREATE: '/api/v1/announcements/',
+  DETAIL: (id: string) => `/api/v1/announcements/${id}/`,
+  UPDATE: (id: string) => `/api/v1/announcements/${id}/`,
+  DELETE: (id: string) => `/api/v1/announcements/${id}/`,
+  MARK_VIEWED: (id: string) => `/api/v1/announcements/${id}/mark-viewed/`,
+  VIEWERS: (id: string) => `/api/v1/announcements/${id}/viewers/`,
+  COMMENTS: (id: string) => `/api/v1/announcements/${id}/comments/`,
+  DELETE_COMMENT: (id: string, commentId: string) =>
+    `/api/v1/announcements/${id}/comments/${commentId}/`,
+} as const;
+
 

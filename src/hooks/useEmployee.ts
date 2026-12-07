@@ -23,11 +23,11 @@ async function updateEmployee(
 /**
  * Fetch a single employee's full profile by ID.
  */
-export function useEmployee(id: string | undefined) {
+export function useEmployee(id: string | undefined, enabled = true) {
   return useQuery({
     queryKey: ['employee', id],
     queryFn: () => fetchEmployee(id!),
-    enabled: !!id,
+    enabled: Boolean(id) && enabled,
   });
 }
 

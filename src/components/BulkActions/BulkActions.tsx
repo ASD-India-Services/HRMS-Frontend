@@ -244,7 +244,6 @@ export function BulkActions({
                 <Iconify icon="upload" width={22} />
               </span>
               <p className="max-w-full truncate text-sm font-medium text-ink-primary">{file?.name ?? 'No CSV file selected'}</p>
-              <p className="mt-1 text-xs text-ink-secondary">CSV files only</p>
               <Button
                 type="button"
                 variant="outlined"

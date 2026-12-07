@@ -19,6 +19,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { usePermissions, useUser } from '@platform/auth-sdk';
 import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
+import type { AccessibilityFeatureKey } from '@/hooks/useHrmsPermissions';
 import { getFilteredNavigation, navigationConfig, type NavGroup } from '@/config/navigation';
 import { Iconify } from '@/components/Iconify';
 import { IconButton } from '@/components/ui/Button';
@@ -52,7 +53,7 @@ function MiniTooltip({ label }: { label: string }) {
 export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: SidebarProps) {
   const { hasFeature } = usePermissions();
   const { role } = useUser();
-  const { hasPermission, roleName } = useHrmsPermissionsContext();
+  const { hasPermission, canAccessFeature, roleName } = useHrmsPermissionsContext();
   const location = useLocation();
 
   // Admin roles bypass permission and feature checks (full access)
@@ -78,10 +79,15 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
     [isAdmin, hasFeature],
   );
 
-  // Filter navigation based on HRMS permissions and feature flags
+  const effectiveCanAccessFeature = useCallback(
+    (key: AccessibilityFeatureKey) => (isAdmin ? true : canAccessFeature(key)),
+    [isAdmin, canAccessFeature],
+  );
+
+  // Filter navigation based on HRMS permissions, accessibility restrictions, and feature flags
   const visibleGroups = useMemo(
-    () => getFilteredNavigation(effectiveHasPermission, effectiveHasFeature),
-    [effectiveHasPermission, effectiveHasFeature],
+    () => getFilteredNavigation(effectiveHasPermission, effectiveHasFeature, effectiveCanAccessFeature),
+    [effectiveHasPermission, effectiveHasFeature, effectiveCanAccessFeature],
   );
 
   // Resolve a single module for the current path. Exact sidebar links take
@@ -225,67 +231,67 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
                   ) : (
                     <>
 
-                  {/* Top-level module */}
-                  {!isCollapsed && (
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.label)}
-                      aria-expanded={groupExpanded}
-                      className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm transition-colors ${groupActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        {group.icon && <NavIcon name={group.icon} className="h-5 w-5 flex-shrink-0" />}
-                        {group.label}
-                      </span>
-                      <Iconify
-                        icon={groupExpanded ? 'chevron-down' : 'chevron-right'}
-                        width={16}
-                        className="shrink-0 text-ink-primary"
-                      />
-                    </button>
-                  )}
-
-                  {isCollapsed && (
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.label)}
-                      aria-label={`Expand ${group.label} navigation`}
-                      className={`${itemMini} ${groupActive ? itemActive : itemIdle}`}
-                    >
-                      {group.icon && <NavIcon name={group.icon} className="h-6 w-6 flex-shrink-0" />}
-                      <MiniTooltip label={group.label} />
-                    </button>
-                  )}
-
-                  {/* Group items */}
-                  {!isCollapsed && groupExpanded && (
-                    <ul className="relative ml-6 mt-1 space-y-1 pt-1">
-                      {group.items.length > 1 && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-0 top-5 bottom-5 w-px bg-grey-300"
-                        />
+                      {/* Top-level module */}
+                      {!isCollapsed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.label)}
+                          aria-expanded={groupExpanded}
+                          className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm transition-colors ${groupActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            {group.icon && <NavIcon name={group.icon} className="h-5 w-5 flex-shrink-0" />}
+                            {group.label}
+                          </span>
+                          <Iconify
+                            icon={groupExpanded ? 'chevron-down' : 'chevron-right'}
+                            width={16}
+                            className="shrink-0 text-ink-primary"
+                          />
+                        </button>
                       )}
-                      {group.items.map((item) => (
-                        <li key={item.href} className="relative ml-4">
-                          <NavLink
-                            to={item.href}
-                            end
-                            onClick={onClose}
-                            className={({ isActive }) =>
-                              `relative flex min-h-10 items-center rounded-lg px-3 text-sm transition-colors ${isActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`
-                            }
-                          >
+
+                      {isCollapsed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.label)}
+                          aria-label={`Expand ${group.label} navigation`}
+                          className={`${itemMini} ${groupActive ? itemActive : itemIdle}`}
+                        >
+                          {group.icon && <NavIcon name={group.icon} className="h-6 w-6 flex-shrink-0" />}
+                          <MiniTooltip label={group.label} />
+                        </button>
+                      )}
+
+                      {/* Group items */}
+                      {!isCollapsed && groupExpanded && (
+                        <ul className="relative ml-6 mt-1 space-y-1 pt-1">
+                          {group.items.length > 1 && (
                             <span
                               aria-hidden="true"
-                              className="absolute -left-4 top-1/2 h-px w-4 -translate-y-1/2 bg-grey-300"
+                              className="pointer-events-none absolute left-0 top-5 bottom-5 w-px bg-grey-300"
                             />
-                            <span className="truncate">{item.label}</span>
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                          )}
+                          {group.items.map((item) => (
+                            <li key={item.href} className="relative ml-4">
+                              <NavLink
+                                to={item.href}
+                                end
+                                onClick={onClose}
+                                className={({ isActive }) =>
+                                  `relative flex min-h-10 items-center rounded-lg px-3 text-sm transition-colors ${isActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`
+                                }
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-4 top-1/2 h-px w-4 -translate-y-1/2 bg-grey-300"
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </NavLink>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </>
                   )}
                 </div>

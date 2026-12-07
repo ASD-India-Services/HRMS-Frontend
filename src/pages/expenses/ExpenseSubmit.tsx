@@ -199,9 +199,6 @@ export function ExpenseSubmit() {
                     </label>
                     <span className="text-sm text-ink-secondary"> to attach receipts</span>
                   </div>
-                  <p className="mt-1 text-xs text-ink-secondary">
-                    PNG, JPG, PDF up to 10MB each
-                  </p>
                 </div>
               </div>
             </div>

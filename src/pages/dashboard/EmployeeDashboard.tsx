@@ -18,9 +18,11 @@ import { useLeaveBalances, useLeaveApplications } from '@/hooks/useLeaves';
 import { useExpenseClaims } from '@/hooks/useExpenses';
 import { Can } from '@/components/Can';
 import { CheckInButton } from '@/pages/attendance/components/CheckInButton';
-import { formatDate, formatTime } from '@/utils/formatters';
+import { formatCurrency, formatDate, formatTime } from '@/utils/formatters';
 import { DashboardMetricCard } from '@/components/Dashboard/DashboardMetricCard';
 import { DashboardSectionHeading } from '@/components/Dashboard/DashboardSectionHeading';
+import { AnnouncementsWidget } from './AnnouncementsWidget';
+import { CelebrationsWidget } from './CelebrationsWidget';
 
 export function EmployeeDashboard() {
   const { data: attendanceToday, isLoading: attendanceLoading } = useAttendanceToday();
@@ -116,6 +118,9 @@ export function EmployeeDashboard() {
         </Can>
       </div>
 
+      <AnnouncementsWidget />
+      <CelebrationsWidget />
+
       <DashboardSectionHeading title="My attendance & balances" description="Today’s clock activity and your leave entitlements." icon="attendance" />
       {/* Top Row */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -126,13 +131,12 @@ export function EmployeeDashboard() {
               title="Today's Attendance"
               action={
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    isCheckedOut
-                      ? 'bg-surface-neutral text-ink-primary'
-                      : isCheckedIn
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${isCheckedOut
+                    ? 'bg-surface-neutral text-ink-primary'
+                    : isCheckedIn
                       ? 'bg-success-lighter text-success-dark'
                       : 'bg-warning-lighter text-warning-dark'
-                  }`}
+                    }`}
                 >
                   {isCheckedOut ? 'Checked Out' : isCheckedIn ? 'Checked In' : 'Not Clocked In'}
                 </span>
@@ -227,13 +231,12 @@ export function EmployeeDashboard() {
                         </p>
                       </div>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-medium capitalize ${
-                          app.status === 'approved'
-                            ? 'bg-success-lighter text-success-dark'
-                            : app.status === 'rejected'
+                        className={`rounded-full px-2 py-0.5 font-medium capitalize ${app.status === 'approved'
+                          ? 'bg-success-lighter text-success-dark'
+                          : app.status === 'rejected'
                             ? 'bg-error-lighter text-error-dark'
                             : 'bg-warning-lighter text-warning-dark'
-                        }`}
+                          }`}
                       >
                         {app.status}
                       </span>
@@ -270,18 +273,17 @@ export function EmployeeDashboard() {
                     <div key={exp.id} className="flex items-center justify-between rounded-lg bg-surface-neutral p-2.5 text-xs">
                       <div>
                         <p className="font-semibold text-ink-primary">{exp.expense_type?.name ?? (exp as any).expense_type_name ?? 'Expense'}</p>
-                        <p className="text-ink-secondary">₹{exp.amount} · {formatDate(exp.expense_date)}</p>
+                        <p className="text-ink-secondary">{formatCurrency(exp.amount)} · {formatDate(exp.expense_date)}</p>
                       </div>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-medium capitalize ${
-                          exp.status === 'approved'
-                            ? 'bg-success-lighter text-success-dark'
-                            : exp.status === 'rejected'
+                        className={`rounded-full px-2 py-0.5 font-medium capitalize ${exp.status === 'approved'
+                          ? 'bg-success-lighter text-success-dark'
+                          : exp.status === 'rejected'
                             ? 'bg-error-lighter text-error-dark'
                             : exp.status === 'paid'
-                            ? 'bg-primary-lighter text-primary-dark'
-                            : 'bg-warning-lighter text-warning-dark'
-                        }`}
+                              ? 'bg-primary-lighter text-primary-dark'
+                              : 'bg-warning-lighter text-warning-dark'
+                          }`}
                       >
                         {exp.status}
                       </span>

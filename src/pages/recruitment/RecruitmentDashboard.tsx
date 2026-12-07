@@ -56,7 +56,7 @@ export default function RecruitmentDashboard() {
 
   // 3. Fetch Interviews
   const { data: interviewsData, isLoading: interviewsLoading } = useInterviews({ page: 1, page_size: 100 });
-  const interviews = interviewsData?.results ?? [];
+  const interviews = useMemo(() => interviewsData?.results ?? [], [interviewsData]);
 
   // 4. Fetch Employees (for Joinings Per Month)
   const { data: employeesResponse, isLoading: employeesLoading } = useEmployees({ page_size: 200 });
@@ -130,29 +130,11 @@ export default function RecruitmentDashboard() {
       }
     });
 
-    // Check applicants hired with date if present
-    applicants.forEach((app) => {
-      const status = (app.status || '').toLowerCase();
-      if (['hired', 'onboarded', 'selected'].includes(status)) {
-        const rawDate = (app as any).joining_date || (app as any).hired_date;
-        if (rawDate && typeof rawDate === 'string') {
-          const parts = rawDate.split('-');
-          if (parts.length >= 2) {
-            const yr = parseInt(parts[0], 10);
-            const m = parseInt(parts[1], 10) - 1;
-            if (yr === joiningYear && m >= 0 && m < 12) {
-              counts[m]++;
-            }
-          }
-        }
-      }
-    });
-
     return MONTH_NAMES.map((month, idx) => ({
       month,
       count: counts[idx],
     }));
-  }, [employees, applicants, joiningYear]);
+  }, [employees, joiningYear]);
 
   // ─── Pipeline Stage Chart Data ────────────────────────────────────────────
   const stageCounts: Record<string, number> = {
@@ -172,7 +154,10 @@ export default function RecruitmentDashboard() {
     else if (s === 'selected') stageCounts.Selected++;
     else if (s === 'hired' || s === 'onboarded') stageCounts.Hired++;
     else if (s === 'rejected') stageCounts.Rejected++;
-    else stageCounts.Applied++;
+    else {
+      const label = app.stage_name || app.status || 'Other';
+      stageCounts[label] = (stageCounts[label] || 0) + 1;
+    }
   });
 
   const pipelineChartData = Object.entries(stageCounts).map(([label, value]) => ({
@@ -184,7 +169,7 @@ export default function RecruitmentDashboard() {
   // ─── Department Distribution ──────────────────────────────────────────────
   const deptCounts: Record<string, number> = {};
   openings.forEach((job) => {
-    const dept = job.department_name || (typeof job.department === 'object' && job.department?.name) || 'IT';
+    const dept = job.department_name || (typeof job.department === 'object' && job.department?.name) || 'Unassigned';
     deptCounts[dept] = (deptCounts[dept] || 0) + 1;
   });
 
@@ -194,7 +179,16 @@ export default function RecruitmentDashboard() {
   }));
 
   const recentApplicants = [...applicants].slice(0, 5);
-  const upcomingInterviews = [...interviews].slice(0, 5);
+  const upcomingInterviews = useMemo(() => {
+    return [...interviews]
+      .filter((item) => (item.status || '').toLowerCase() === 'scheduled')
+      .sort((a, b) => {
+        const aTime = a.scheduled_at || a.scheduled_time || '';
+        const bTime = b.scheduled_at || b.scheduled_time || '';
+        return aTime.localeCompare(bTime);
+      })
+      .slice(0, 5);
+  }, [interviews]);
 
   const isLoading = openingsLoading || applicantsLoading || interviewsLoading || employeesLoading;
 
@@ -353,7 +347,9 @@ export default function RecruitmentDashboard() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-ink-primary">{app.name}</p>
-                        <p className="text-xs text-ink-secondary">{app.job_opening_title || 'General Opening'}</p>
+                        <p className="text-xs text-ink-secondary">
+                          {app.job_opening_title || app.job_opening?.title || 'General Opening'}
+                        </p>
                       </div>
                     </div>
                     <span
@@ -387,19 +383,26 @@ export default function RecruitmentDashboard() {
               <p className="py-8 text-center text-sm text-ink-disabled">No upcoming interviews scheduled.</p>
             ) : (
               <div className="divide-y divide-grey-500/20">
-                {upcomingInterviews.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between py-3">
-                    <div>
-                      <p className="text-sm font-medium text-ink-primary">{item.applicant_name || 'Candidate'}</p>
-                      <p className="text-xs text-ink-secondary">
-                        {item.scheduled_time ? formatDateTime(item.scheduled_time) : 'Date TBD'}
-                      </p>
+                {upcomingInterviews.map((item) => {
+                  const candidateName =
+                    item.applicant_name ||
+                    (typeof item.applicant === 'object' ? item.applicant?.name : undefined) ||
+                    'Candidate';
+                  const scheduledIso = item.scheduled_at || item.scheduled_time;
+                  return (
+                    <div key={item.id} className="flex items-center justify-between py-3">
+                      <div>
+                        <p className="text-sm font-medium text-ink-primary">{candidateName}</p>
+                        <p className="text-xs text-ink-secondary">
+                          {scheduledIso ? formatDateTime(scheduledIso) : 'Date TBD'}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-info-main/10 px-2.5 py-0.5 text-xs font-medium capitalize text-info-dark">
+                        {item.status || 'Scheduled'}
+                      </span>
                     </div>
-                    <span className="rounded-full bg-info-main/10 px-2.5 py-0.5 text-xs font-medium text-info-dark">
-                      {item.status || 'Scheduled'}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>

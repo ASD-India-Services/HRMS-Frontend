@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
+export interface AnnouncementSettingsConfig {
+  disable_comments?: boolean;
+  hide_expired_announcements?: boolean;
+  show_on_dashboard?: boolean;
+  allow_attachments?: boolean;
+}
+
 export interface AccountRestrictions {
   restrict_login_account?: boolean;
   restrict_profile_edit?: boolean;
@@ -122,6 +129,7 @@ export interface HRSettings {
   attendance_settings: Record<string, any>;
   payroll_settings: Record<string, any>;
   announcement_expire_days: number;
+  announcement_settings?: AnnouncementSettingsConfig;
   default_pagination_size: number;
   account_restrictions: AccountRestrictions;
   resignation_request?: boolean;
@@ -221,6 +229,7 @@ export function useUpdateHRSettings() {
         // ignore storage errors
       }
       queryClient.invalidateQueries({ queryKey: HR_SETTINGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['hrms-permissions'] });
     },
   });
 }
