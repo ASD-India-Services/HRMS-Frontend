@@ -47,7 +47,7 @@ export default function CareersEmbedWidget() {
   // Detect if widget is embedded in an iframe on an existing website
   const isIframe = typeof window !== 'undefined' && window.self !== window.top;
   const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const hideHeader = urlParams?.get('hide_header') === 'true';
+  const hideHeader = isIframe || urlParams?.get('hide_header') === 'true';
   const tenantParam = urlParams?.get('tenant') || '';
 
   // Notify parent window of height changes for iframe auto-resizing

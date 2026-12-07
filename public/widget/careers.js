@@ -430,14 +430,6 @@
     });
 
     var html = `
-      <div class="hrms-cw-header">
-        <div class="hrms-cw-title-row">
-          <h2 class="hrms-cw-company-title">Careers at ${escapeHtml(companyName)}</h2>
-          <span class="hrms-cw-count-badge">${openings.length} Open Position${openings.length === 1 ? '' : 's'}</span>
-        </div>
-        <p class="hrms-cw-subtitle">Explore open vacancies, build great products, and grow your career with us.</p>
-      </div>
-
       <div class="hrms-cw-filter-bar">
         <input type="text" id="hrms-cw-search" class="hrms-cw-search-input" placeholder="Search by job title, department, or keywords..." />
         <select id="hrms-cw-dept" class="hrms-cw-dept-select">
