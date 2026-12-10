@@ -17,6 +17,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { EMPLOYEES, PROMOTIONS, TRANSFERS } from '@/lib/endpoints';
 import { PropertyHistoryTimeline } from './components/PropertyHistoryTimeline';
+import { WorkflowTimeline } from '@/components/WorkflowEngine';
 import { Can } from '@/components/Can';
 import { FormBuilder } from '@/components/FormBuilder';
 import type { WorkflowConfig } from '@/types/workflow';

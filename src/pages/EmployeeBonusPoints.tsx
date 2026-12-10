@@ -64,6 +64,7 @@ export default function EmployeeBonusPoints() {
   const [selectedCriteriaId, setSelectedCriteriaId] = useState('');
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [formError, setFormError] = useState('');
+  const [savedNotification, setSavedNotification] = useState('');
 
   // Delete State
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -333,6 +334,11 @@ export default function EmployeeBonusPoints() {
 
   return (
     <PageContainer>
+      {savedNotification && (
+        <div className="mb-3 rounded-sm border border-divider bg-surface-subtle px-3 py-2 text-sm text-ink-primary">
+          {savedNotification}
+        </div>
+      )}
       <PageHeader title="Employee Bonus Point" actions={
         <>
 <div className="flex items-center gap-2 self-end sm:self-auto">
