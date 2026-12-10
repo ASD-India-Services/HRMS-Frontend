@@ -2,6 +2,8 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import api from '@/lib/api';
+import { AccessDenied } from '@/components/AccessDenied';
+import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
 import { Select } from '@/components/ui/Select';
 import { Input } from '@/components/ui/Input';
 import { Button, ButtonLink, IconButton } from '@/components/ui/Button';
@@ -92,6 +94,8 @@ function getDesignation(emp?: { designation?: { name?: string; title?: string } 
 
 export default function OrgChart() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { canAccessFeature, isLoading: permissionsLoading } = useHrmsPermissionsContext();
+  const canViewOrgChart = canAccessFeature('can_view_org_chart');
   const urlEmployeeId = searchParams.get('employee');
 
   const [viewMode, setViewMode] = useState<'reporting' | 'departments'>('reporting');
@@ -128,6 +132,7 @@ export default function OrgChart() {
       return res.data;
     },
     staleTime: 60 * 1000,
+    enabled: !permissionsLoading && canViewOrgChart,
   });
 
   const reportingTree = data?.reporting_tree || [];
@@ -229,8 +234,8 @@ export default function OrgChart() {
     const matches = nameMatches.length > 0
       ? nameMatches
       : allEmployees.filter(
-          (emp) => getDesignation(emp).toLowerCase().includes(query)
-        );
+        (emp) => getDesignation(emp).toLowerCase().includes(query)
+      );
 
     if (matches.length === 0) return [];
 
@@ -412,18 +417,18 @@ export default function OrgChart() {
         className={`org-card group relative w-48 sm:w-52 cursor-pointer rounded-lg overflow-hidden shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 border-2 shrink-0 ${isSelected
           ? 'ring-4 ring-warning-light bg-warning-lighter border-warning-main shadow-md'
           : isFocusedRoot
-            ? 'ring-2 ring-error-main border-error-main'
+            ? 'ring-2 ring-primary-main border-primary-dark'
             : isMatchesSearch
               ? 'ring-2 ring-warning-main border-warning-main'
               : isLeader
-                ? 'border-error-main hover:border-error-dark'
+                ? 'border-primary-dark hover:border-primary-darker'
                 : isDeptMatched
-                  ? 'border-info-dark hover:border-info-darker'
+                  ? 'border-primary-main hover:border-primary-dark'
                   : 'border-divider opacity-40 hover:opacity-100'
           }`}
       >
         {/* Top Banner: Employee Name */}
-        <div className={`px-2.5 py-1.5 text-center ${isLeader ? 'bg-error-main' : 'bg-info-dark'}`}>
+        <div className={`px-2.5 py-1.5 text-center ${isLeader ? 'bg-primary-dark' : 'bg-primary-main'}`}>
           <h4 className="text-xs sm:text-sm font-bold text-primary-contrast truncate leading-snug tracking-tight">
             {node.name}
           </h4>
@@ -450,7 +455,7 @@ export default function OrgChart() {
               icon={isCollapsed ? 'plus' : 'minus'}
               size="small"
               variant="soft"
-              color="error"
+              color="primary"
               onClick={(e) => toggleCollapse(node.id, e)}
               className="relative z-10 -ml-2.5 !h-5 !w-5 bg-surface-paper shadow-z1"
               aria-label={isCollapsed ? 'Expand Direct Reports' : 'Collapse Direct Reports'}
@@ -461,8 +466,8 @@ export default function OrgChart() {
           {/* Children Sub-tree with Connectors (Horizontal L-to-R) */}
           {hasChildren && !isCollapsed && (
             <div className="flex flex-row items-center">
-              {/* Red Stem leading right from parent */}
-              <div className="w-10 h-0.5 bg-error-light shrink-0"></div>
+              {/* Green Stem leading right from parent */}
+              <div className="w-10 h-0.5 bg-primary-light shrink-0"></div>
 
               {/* Children stacked vertically */}
               <div className="flex flex-col justify-center">
@@ -476,7 +481,7 @@ export default function OrgChart() {
                       {/* Vertical red spine connector */}
                       {!isOnly && (
                         <div
-                          className={`absolute left-0 w-0.5 bg-error-light ${isFirst
+                          className={`absolute left-0 w-0.5 bg-primary-light ${isFirst
                             ? 'top-1/2 bottom-0'
                             : isLast
                               ? 'top-0 bottom-1/2'
@@ -485,8 +490,8 @@ export default function OrgChart() {
                         />
                       )}
 
-                      {/* Horizontal red branch line into child */}
-                      <div className="w-10 h-0.5 bg-error-light shrink-0"></div>
+                      {/* Horizontal green branch line into child */}
+                      <div className="w-10 h-0.5 bg-primary-light shrink-0"></div>
 
                       {/* Render child node */}
                       {renderEmployeeNode(child, `${keyPrefix}-${node.id}-${index}`)}
@@ -512,7 +517,7 @@ export default function OrgChart() {
               icon={isCollapsed ? 'plus' : 'minus'}
               size="small"
               variant="soft"
-              color="error"
+              color="primary"
               onClick={(e) => toggleCollapse(node.id, e)}
               className="!h-6 !w-6 bg-surface-paper shadow-z1"
               aria-label={isCollapsed ? 'Expand Direct Reports' : 'Collapse Direct Reports'}
@@ -525,7 +530,7 @@ export default function OrgChart() {
         {hasChildren && !isCollapsed && (
           <div className="flex flex-col items-center">
             {/* Vertical connector down from parent */}
-            <div className="h-6 w-0.5 bg-error-light"></div>
+            <div className="h-6 w-0.5 bg-primary-light"></div>
 
             {/* Children container with connecting lines */}
             <div className="flex items-start justify-center pt-0">
@@ -539,7 +544,7 @@ export default function OrgChart() {
                     {/* Horizontal connector line across children */}
                     {!isOnly && (
                       <div
-                        className={`absolute top-0 h-0.5 bg-error-light ${isFirst
+                        className={`absolute top-0 h-0.5 bg-primary-light ${isFirst
                           ? 'left-1/2 right-0'
                           : isLast
                             ? 'left-0 right-1/2'
@@ -549,7 +554,7 @@ export default function OrgChart() {
                     )}
 
                     {/* Vertical connector line down into child card */}
-                    <div className="h-6 w-0.5 bg-error-light"></div>
+                    <div className="h-6 w-0.5 bg-primary-light"></div>
 
                     {/* Render child node */}
                     {renderEmployeeNode(child, `${keyPrefix}-${node.id}-${index}`)}
@@ -595,11 +600,11 @@ export default function OrgChart() {
         className={`org-card group relative w-48 sm:w-52 cursor-pointer rounded-lg overflow-hidden shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 border-2 shrink-0 ${isSelected
           ? 'ring-4 ring-warning-light bg-warning-lighter border-warning-main'
           : isDeptExpanded
-            ? 'border-error-main ring-2 ring-error-light'
-            : 'border-info-dark hover:border-info-darker'
+            ? 'border-primary-dark ring-2 ring-primary-light'
+            : 'border-primary-main hover:border-primary-dark'
           }`}
       >
-        <div className={`px-2.5 py-1.5 text-center ${isDeptExpanded ? 'bg-error-main' : 'bg-info-dark'}`}>
+        <div className={`px-2.5 py-1.5 text-center ${isDeptExpanded ? 'bg-primary-dark' : 'bg-primary-main'}`}>
           <h4 className="text-xs sm:text-sm font-bold text-primary-contrast truncate leading-snug">
             {dept.name}
           </h4>
@@ -614,7 +619,7 @@ export default function OrgChart() {
           <Button
             size="small"
             variant="soft"
-            color={isDeptExpanded ? 'error' : 'inherit'}
+            color={isDeptExpanded ? 'primary' : 'inherit'}
             onClick={(e) => {
               e.stopPropagation();
               toggleDeptExpand(dept.id);
@@ -638,7 +643,7 @@ export default function OrgChart() {
 
           {hasAnyChildren && (
             <div className="flex flex-row items-center">
-              <div className="w-10 h-0.5 bg-error-light shrink-0"></div>
+              <div className="w-10 h-0.5 bg-primary-light shrink-0"></div>
               <div className="flex flex-col justify-center">
                 {childItems.map((item, index) => {
                   const isOnly = childItems.length === 1;
@@ -652,7 +657,7 @@ export default function OrgChart() {
                     >
                       {!isOnly && (
                         <div
-                          className={`absolute left-0 w-0.5 bg-error-light ${isFirst
+                          className={`absolute left-0 w-0.5 bg-primary-light ${isFirst
                             ? 'top-1/2 bottom-0'
                             : isLast
                               ? 'top-0 bottom-1/2'
@@ -660,7 +665,7 @@ export default function OrgChart() {
                             }`}
                         />
                       )}
-                      <div className="w-10 h-0.5 bg-error-light shrink-0"></div>
+                      <div className="w-10 h-0.5 bg-primary-light shrink-0"></div>
                       {item.type === 'dept'
                         ? renderDepartmentNode(item.data)
                         : renderEmployeeNode(item.data)}
@@ -682,7 +687,7 @@ export default function OrgChart() {
         {/* Children sub-departments and expanded employees */}
         {hasAnyChildren && (
           <div className="flex flex-col items-center">
-            <div className="h-6 w-0.5 bg-error-light"></div>
+            <div className="h-6 w-0.5 bg-primary-light"></div>
             <div className="flex items-start justify-center">
               {childItems.map((item, index) => {
                 const isOnly = childItems.length === 1;
@@ -696,7 +701,7 @@ export default function OrgChart() {
                   >
                     {!isOnly && (
                       <div
-                        className={`absolute top-0 h-0.5 bg-error-light ${isFirst
+                        className={`absolute top-0 h-0.5 bg-primary-light ${isFirst
                           ? 'left-1/2 right-0'
                           : isLast
                             ? 'left-0 right-1/2'
@@ -704,7 +709,7 @@ export default function OrgChart() {
                           }`}
                       />
                     )}
-                    <div className="h-6 w-0.5 bg-error-light"></div>
+                    <div className="h-6 w-0.5 bg-primary-light"></div>
                     {item.type === 'dept'
                       ? renderDepartmentNode(item.data)
                       : renderEmployeeNode(item.data)}
@@ -717,6 +722,19 @@ export default function OrgChart() {
       </div>
     );
   };
+
+  if (permissionsLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-main border-t-transparent" />
+        <span className="ml-3 text-ink-secondary">Checking permissions...</span>
+      </div>
+    );
+  }
+
+  if (!canViewOrgChart) {
+    return <AccessDenied />;
+  }
 
   return (
     <PageContainer className="min-w-0 max-w-full space-y-4 overflow-x-hidden">
@@ -841,33 +859,33 @@ export default function OrgChart() {
 
       {/* ─── Focused Sub-Tree Breadcrumb Bar ─────────────────────────────── */}
       {focusedNode && viewMode === 'reporting' && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-secondary-lighter px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-primary-lighter px-5 py-3">
           <div className="flex flex-wrap items-center gap-1 text-xs">
-            <span className="mr-1 flex items-center gap-1.5 font-semibold text-secondary-darker">
-              <Iconify icon="orgChart" width={18} className="text-secondary-main" />
+            <span className="mr-1 flex items-center gap-1.5 font-semibold text-primary-darker">
+              <Iconify icon="orgChart" width={18} className="text-primary-main" />
               Hierarchy Under:
             </span>
 
-            <Button variant="text" color="secondary" size="small" onClick={() => handleFocusEmployee(null)}>
+            <Button variant="text" color="primary" size="small" onClick={() => handleFocusEmployee(null)}>
               Entire Company
             </Button>
 
             {ancestors.map((anc) => (
               <React.Fragment key={anc.id}>
-                <Iconify icon="arrow-right" width={14} className="text-secondary-main" />
-                <Button variant="text" color="secondary" size="small" onClick={() => handleFocusEmployee(anc.id)}>
+                <Iconify icon="arrow-right" width={14} className="text-primary-main" />
+                <Button variant="text" color="primary" size="small" onClick={() => handleFocusEmployee(anc.id)}>
                   {anc.name}
                 </Button>
               </React.Fragment>
             ))}
 
-            <Iconify icon="arrow-right" width={14} className="text-secondary-main" />
-            <span className="rounded bg-surface-paper px-2.5 py-0.5 font-bold text-secondary-darker shadow-z1">
+            <Iconify icon="arrow-right" width={14} className="text-primary-main" />
+            <span className="rounded bg-surface-paper px-2.5 py-0.5 font-bold text-primary-darker shadow-z1">
               {focusedNode.name} ({focusedNode.direct_reports_count} direct {focusedNode.direct_reports_count === 1 ? 'report' : 'reports'})
             </span>
           </div>
 
-          <Button variant="outlined" color="secondary" size="small" onClick={() => handleFocusEmployee(null)} startIcon={<Iconify icon="close" />}>
+          <Button variant="outlined" color="primary" size="small" onClick={() => handleFocusEmployee(null)} startIcon={<Iconify icon="close" />}>
             View Full Company Chart
           </Button>
         </div>
@@ -912,21 +930,9 @@ export default function OrgChart() {
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        className={`relative h-[720px] w-full overflow-hidden rounded-card bg-error-lighter/20 select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        className={`relative h-[720px] w-full overflow-hidden rounded-card border border-primary-light bg-primary-lighter/30 select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
       >
-        {/* Background Grid Pattern (Matching pink graph paper grid from screenshot) */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage: `
-              linear-gradient(to right, rgb(var(--error-main) / 0.12) 1px, transparent 1px),
-              linear-gradient(to bottom, rgb(var(--error-main) / 0.12) 1px, transparent 1px)
-            `,
-            backgroundSize: '16px 16px',
-          }}
-        />
-
         {/* Loading State */}
         {isLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-surface-paper/70 backdrop-blur-xs z-20">
@@ -1069,7 +1075,7 @@ export default function OrgChart() {
               {selectedEmployee.direct_reports_count > 0 && (
                 <Button
                   variant="soft"
-                  color="secondary"
+                  color="primary"
                   className="w-full"
                   onClick={() => {
                     handleFocusEmployee(selectedEmployee.id);
@@ -1250,8 +1256,8 @@ export default function OrgChart() {
 
               {/* Department Head Card if present */}
               {selectedDepartment.head && (
-                <div className="rounded-card bg-error-lighter/60 p-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-error-dark">Department Head</span>
+                <div className="rounded-card bg-primary-lighter/60 p-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary-dark">Department Head</span>
                   <div className="flex items-center justify-between mt-1.5">
                     <div>
                       <p className="text-xs font-bold text-ink-primary">{selectedDepartment.head.name}</p>
@@ -1259,7 +1265,7 @@ export default function OrgChart() {
                     </div>
                     <Button
                       variant="outlined"
-                      color="error"
+                      color="primary"
                       size="small"
                       onClick={() => {
                         setSelectedDepartment(null);
@@ -1313,7 +1319,7 @@ export default function OrgChart() {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <Button
                           variant="soft"
-                          color="secondary"
+                          color="primary"
                           size="small"
                           onClick={() => {
                             setSelectedDepartment(null);

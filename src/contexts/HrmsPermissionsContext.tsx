@@ -11,11 +11,16 @@
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { useHrmsPermissions } from '@/hooks/useHrmsPermissions';
+import {
+  useHrmsPermissions,
+  type AccessibilityFeatureKey,
+} from '@/hooks/useHrmsPermissions';
 
 interface HrmsPermissionsContextValue {
   permissions: string[];
   roleName: string | null;
+  dataScope: 'organisation' | 'department' | 'self' | null;
+  accessibility: Partial<Record<AccessibilityFeatureKey, boolean>>;
   /** permission_code → dept IDs ([] = all depts / org-wide) */
   permissionScopes: Record<string, string[]>;
   hasPermission: (perm: string) => boolean;
@@ -24,6 +29,7 @@ interface HrmsPermissionsContextValue {
    * [] means org-wide (no restriction).
    */
   getPermissionScope: (perm: string) => string[] | null;
+  canAccessFeature: (featureKey: AccessibilityFeatureKey) => boolean;
   isLoginRestricted: boolean;
   restrictionReason: string;
   isLoading: boolean;
@@ -41,9 +47,12 @@ export function HrmsPermissionsProvider({ children }: HrmsPermissionsProviderPro
   const {
     permissions,
     roleName,
+    dataScope,
     permissionScopes,
+    accessibility,
     hasPermission,
     getPermissionScope,
+    canAccessFeature,
     isLoginRestricted,
     restrictionReason,
     isLoading,
@@ -56,9 +65,12 @@ export function HrmsPermissionsProvider({ children }: HrmsPermissionsProviderPro
       value={{
         permissions,
         roleName,
+        dataScope,
         permissionScopes,
+        accessibility,
         hasPermission,
         getPermissionScope,
+        canAccessFeature,
         isLoginRestricted,
         restrictionReason,
         isLoading,

@@ -53,17 +53,12 @@ export function OnboardingChecklist({ employeeId }: OnboardingChecklistProps) {
 
   return (
     <div>
-      {/* Header with progress */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-ink-primary">Onboarding Checklist</h2>
-          {tasks.length > 0 && (
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              {completedCount} of {tasks.length} tasks completed
-            </p>
-          )}
-        </div>
-        {tasks.length > 0 && (
+      {/* Progress summary */}
+      {tasks.length > 0 && (
+        <div className="mb-6 flex items-center justify-between">
+          <p className="text-sm text-ink-secondary">
+            {completedCount} of {tasks.length} tasks completed
+          </p>
           <div className="flex items-center gap-3">
             <div className="text-right">
               <p className="text-sm font-medium text-ink-primary">{progressPercentage}%</p>
@@ -81,8 +76,8 @@ export function OnboardingChecklist({ employeeId }: OnboardingChecklistProps) {
               aria-label={`Onboarding progress: ${progressPercentage}%`}
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Status filter */}
       <div className="mb-4">

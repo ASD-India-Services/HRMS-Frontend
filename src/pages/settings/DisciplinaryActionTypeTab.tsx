@@ -331,7 +331,6 @@ export function DisciplinaryActionTypeTab() {
                     onChange={(e) => setFormValidity(Number(e.target.value))}
                     className="mt-1"
                   />
-                  <span className="text-[11px] text-ink-disabled">0 = Permanent record</span>
                 </div>
 
                 <div className="flex items-center pt-6">

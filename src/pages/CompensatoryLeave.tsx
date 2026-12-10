@@ -784,11 +784,6 @@ export default function CompensatoryLeave() {
                     </>
                   )}
                 </Select>
-                {!isApproverOrAdmin && (
-                  <p className="text-[11px] text-ink-disabled mt-1">
-                    Logged-in employee is automatically selected.
-                  </p>
-                )}
               </div>
 
               {/* Attendance * Dropdown */}
@@ -816,9 +811,6 @@ export default function CompensatoryLeave() {
                       type="date"
                       onChange={(e) => setSelectedAttendance(e.target.value)}
                     />
-                    <p className="text-[11px] text-ink-disabled mt-1">
-                      Enter the rest day, weekend, or holiday date worked.
-                    </p>
                   </div>
                 )}
               </div>

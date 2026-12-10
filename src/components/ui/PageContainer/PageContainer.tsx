@@ -16,7 +16,7 @@ export interface PageContainerProps extends HTMLAttributes<HTMLDivElement> {
 export function PageContainer({ maxWidth = 'xl', className, ...rest }: PageContainerProps) {
   return (
     <ColumnFilterProvider>
-      <div data-page-container="true" className={cx('w-full', MAX_WIDTH[maxWidth], className)} {...rest} />
+      <div data-page-container="true" className={cx('mx-auto w-full', MAX_WIDTH[maxWidth], className)} {...rest} />
     </ColumnFilterProvider>
   );
 }

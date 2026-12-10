@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@platform/auth-sdk';
 import { useShiftPromptStatus, useRespondShiftPrompt } from '@/hooks/useAttendance';
 import { Modal } from '@/components/ui/Modal';
@@ -19,6 +20,7 @@ function formatCountdown(totalSecs: number): string {
 export function ShiftEndConfirmationDialog() {
   const { logout } = useAuth();
   const { showToast } = useToast();
+  const queryClient = useQueryClient();
   const { data: statusData, refetch } = useShiftPromptStatus();
   const respondMutation = useRespondShiftPrompt();
 
@@ -27,46 +29,44 @@ export function ShiftEndConfirmationDialog() {
   const [totalSeconds, setTotalSeconds] = useState(300);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutHandledRef = useRef(false);
+  const autoCheckoutNotifiedRef = useRef(false);
 
-  // Sync state when backend indicates prompt is required
+  // Sync state when backend indicates prompt is required or background auto-checkout ran
   useEffect(() => {
     if (statusData?.prompt_required) {
+      autoCheckoutNotifiedRef.current = false;
+      timeoutHandledRef.current = false;
       setIsOpen(true);
       const secs = statusData.remaining_seconds ?? 300;
       setRemainingSeconds(secs);
       setTotalSeconds(statusData.timeout_seconds ?? 300);
     } else {
       setIsOpen(false);
+      if (statusData?.auto_checked_out && !autoCheckoutNotifiedRef.current) {
+        autoCheckoutNotifiedRef.current = true;
+        queryClient.invalidateQueries({ queryKey: ['attendance'] });
+        showToast(
+          statusData.detail || 'Your expired attendance session was automatically checked out.',
+          'info',
+        );
+      }
     }
-  }, [statusData?.prompt_required, statusData?.remaining_seconds, statusData?.timeout_seconds]);
-
-  // Countdown timer when modal is open
-  useEffect(() => {
-    if (!isOpen || remainingSeconds <= 0) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      return;
-    }
-
-    timerRef.current = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current!);
-          handleTimeoutAutoCheckout();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isOpen, remainingSeconds]);
+  }, [
+    statusData?.prompt_required,
+    statusData?.remaining_seconds,
+    statusData?.timeout_seconds,
+    statusData?.auto_checked_out,
+    statusData?.detail,
+    queryClient,
+    showToast,
+  ]);
 
   // Handle Timeout (Countdown reached 0)
   const handleTimeoutAutoCheckout = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || timeoutHandledRef.current) return;
+    timeoutHandledRef.current = true;
     setIsSubmitting(true);
     try {
       await respondMutation.mutateAsync({
@@ -84,6 +84,32 @@ export function ShiftEndConfirmationDialog() {
       setIsSubmitting(false);
     }
   };
+
+  const timeoutCallbackRef = useRef(handleTimeoutAutoCheckout);
+  timeoutCallbackRef.current = handleTimeoutAutoCheckout;
+
+  // Countdown timer when modal is open (stable 1s interval)
+  useEffect(() => {
+    if (!isOpen) {
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
+
+    timerRef.current = setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          timeoutCallbackRef.current();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [isOpen]);
 
   // Handle Manual Check Out
   const handleManualCheckout = async () => {

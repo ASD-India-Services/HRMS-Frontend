@@ -258,9 +258,6 @@ export function GdriveBackupTab() {
                   onChange={(e) => setIntervalSeconds(Number(e.target.value))}
                   placeholder="3600"
                 />
-                <p className="text-[11px] text-ink-secondary">
-                  e.g., 3600 = every 1 hour, 86400 = every 24 hours
-                </p>
               </div>
             )}
           </div>
@@ -330,9 +327,6 @@ export function GdriveBackupTab() {
                   value={fixedTime}
                   onChange={(e) => setFixedTime(e.target.value)}
                 />
-                <p className="text-[11px] text-ink-secondary">
-                  24-hour time e.g., 02:00 for 2:00 AM
-                </p>
               </div>
             )}
           </div>

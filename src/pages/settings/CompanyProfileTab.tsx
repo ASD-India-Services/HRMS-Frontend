@@ -186,9 +186,6 @@ export function CompanyProfileTab() {
             onClick={(e) => (e.target as HTMLInputElement).select()}
             className="font-mono cursor-pointer"
           />
-          <p className="mt-1 text-xs text-ink-secondary">
-            Copy and paste this HTML snippet into your external website or CMS to embed your open job listings.
-          </p>
         </div>
 
         {/* Save Button */}

@@ -85,6 +85,7 @@ import {
   magnifierLinear,
   mapPointDuotone,
   medalRibbonStarDuotone,
+  megaphoneDuotone,
   menuDotsLinear,
   minusLinear,
   minimizeLinear,
@@ -198,6 +199,7 @@ const ICONS = {
   helpdesk: headphonesRoundDuotone,
   faqs: questionCircleDuotone,
   policies: notebookDuotone,
+  announcements: megaphoneDuotone,
   meetings: usersGroupTwoRoundedDuotone,
   bonusPoints: medalRibbonStarDuotone,
   holidays: sun2Duotone,
@@ -264,6 +266,7 @@ const ICONS = {
   'row-above': listUpLinear,
   home: homeLinear,
   minus: minusLinear,
+  star: starDuotone,
 } as const;
 
 export type IconName = keyof typeof ICONS;

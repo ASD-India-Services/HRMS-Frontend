@@ -19,13 +19,26 @@ import { useCallback } from 'react';
 import { useAuth } from '@platform/auth-sdk';
 import api from '@/lib/api';
 
+export type AccessibilityFeatureKey =
+  | 'default_employee_detailed_view'
+  | 'can_view_gender_chart'
+  | 'can_view_department_chart'
+  | 'can_view_employees_chart'
+  | 'can_view_birthdays'
+  | 'can_view_anniversaries'
+  | 'can_view_leave_chart'
+  | 'can_view_attendance_chart'
+  | 'can_view_org_chart';
+
 interface PermissionsResponse {
   role_name: string | null;
+  data_scope?: 'organisation' | 'department' | 'self';
   permissions: string[];
   /** permission_code → dept IDs ([] = all departments / no restriction) */
   permission_scopes: Record<string, string[]>;
   is_login_restricted?: boolean;
   restriction_reason?: string;
+  accessibility?: Partial<Record<AccessibilityFeatureKey, boolean>>;
 }
 
 export function useHrmsPermissions() {
@@ -44,6 +57,7 @@ export function useHrmsPermissions() {
 
   const permissions = data?.permissions ?? [];
   const roleName = data?.role_name ?? null;
+  const dataScope = data?.data_scope ?? null;
   const permissionScopes = data?.permission_scopes ?? {};
 
   const hasPermission = useCallback(
@@ -68,13 +82,27 @@ export function useHrmsPermissions() {
 
   const isLoginRestricted = !!data?.is_login_restricted;
   const restrictionReason = data?.restriction_reason ?? '';
+  const accessibility = data?.accessibility ?? {};
+
+  const canAccessFeature = useCallback(
+    (featureKey: AccessibilityFeatureKey): boolean => {
+      if (data?.accessibility && featureKey in data.accessibility) {
+        return Boolean(data.accessibility[featureKey]);
+      }
+      return true;
+    },
+    [data?.accessibility],
+  );
 
   return {
     permissions,
     roleName,
+    dataScope,
     permissionScopes,
+    accessibility,
     hasPermission,
     getPermissionScope,
+    canAccessFeature,
     isLoginRestricted,
     restrictionReason,
     isLoading: isLoading || !isAuthenticated,

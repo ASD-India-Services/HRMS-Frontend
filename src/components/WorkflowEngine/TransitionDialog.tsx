@@ -191,9 +191,6 @@ export function TransitionDialog({
                   handleFieldChange(field.name, val)
                 )}
               </div>
-              {field.helpText && (
-                <p className="mt-1 text-xs text-ink-secondary">{field.helpText}</p>
-              )}
             </div>
           ))}
 

@@ -12,6 +12,8 @@ import { formatDate } from '@/utils/formatters'
 interface CheckInButtonProps {
   /** Current attendance record for today */
   record: AttendanceRecord | null | undefined
+  /** Wide call-to-action style for the attendance page hero. */
+  layout?: 'circle' | 'hero'
 }
 
 type ActionState = 'idle' | 'locating' | 'submitting'
@@ -30,7 +32,7 @@ type ActionState = 'idle' | 'locating' | 'submitting'
  * - Strict mode: displays rejection message with distance info
  * - Warn mode: displays a warning but allows the check-in
  */
-export function CheckInButton({ record }: CheckInButtonProps) {
+export function CheckInButton({ record, layout = 'circle' }: CheckInButtonProps) {
   const [actionState, setActionState] = useState<ActionState>('idle')
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -146,7 +148,7 @@ export function CheckInButton({ record }: CheckInButtonProps) {
   const isDisabled = isProcessing || isDisabledByShift || isNonWorkingDay
 
   return (
-    <div className="text-center">
+    <div className={layout === 'circle' ? 'text-center' : 'text-left'}>
       {/* Non-working day message (holiday or on leave) */}
       {isNonWorkingDay && workingDayCheck.reason && (
         <div className="mb-4 mx-auto max-w-sm rounded-card bg-primary-lighter p-3" role="alert">
@@ -168,7 +170,7 @@ export function CheckInButton({ record }: CheckInButtonProps) {
       )}
 
       <Button
-        color={isCheckIn ? 'success' : 'error'}
+        color={layout === 'hero' ? 'primary' : isCheckIn ? 'success' : 'error'}
         size="large"
         onClick={() => {
           if (!isCheckIn) {
@@ -180,24 +182,28 @@ export function CheckInButton({ record }: CheckInButtonProps) {
         }}
         disabled={isDisabled}
         aria-label={isCheckIn ? 'Check in for attendance' : 'Check out from attendance'}
-        className={`!h-36 !w-36 !rounded-full !px-0 !text-lg shadow-z8 transition-transform duration-200 active:scale-95 disabled:blur-[1px] ${isProcessing ? 'animate-pulse' : ''}`}
+        className={`${layout === 'hero'
+          ? `!h-12 !w-auto !rounded-full !px-6 !text-sm ${isCheckIn
+            ? '!bg-[#22A06B] !text-white hover:!bg-[#1B8A5A]'
+            : '!bg-[#E8EEF0] !text-ink-primary hover:!bg-[#DCE5E8]'}`
+          : '!h-36 !w-36 !rounded-full !px-0 !text-lg'} shadow-z4 transition-transform duration-200 active:scale-95 disabled:blur-[1px] ${isProcessing ? 'animate-pulse' : ''}`}
       >
         {actionState === 'locating' && (
-          <span className="flex flex-col items-center">
-            <Iconify icon="geoLocations" width={32} className="mb-1 animate-spin" />
+          <span className={`flex items-center ${layout === 'hero' ? 'flex-row' : 'flex-col'}`}>
+            <Iconify icon="geoLocations" width={layout === 'hero' ? 20 : 32} className={`${layout === 'hero' ? 'mr-2' : 'mb-1'} animate-spin`} />
             <span className="text-sm">Locating...</span>
           </span>
         )}
         {actionState === 'submitting' && (
-          <span className="flex flex-col items-center">
-            <Iconify icon="refresh" width={32} className="mb-1 animate-spin" />
+          <span className={`flex items-center ${layout === 'hero' ? 'flex-row' : 'flex-col'}`}>
+            <Iconify icon="refresh" width={layout === 'hero' ? 20 : 32} className={`${layout === 'hero' ? 'mr-2' : 'mb-1'} animate-spin`} />
             <span className="text-sm">Submitting...</span>
           </span>
         )}
         {actionState === 'idle' && (
-          <span className="flex flex-col items-center">
-            <Iconify icon={isCheckIn ? 'arrow-right' : 'logout'} width={40} className="mb-1" />
-            <span>
+          <span className={`flex items-center ${layout === 'hero' ? 'flex-row' : 'flex-col'}`}>
+            <Iconify icon={isCheckIn ? 'arrow-right' : 'logout'} width={layout === 'hero' ? 20 : 40} className={layout === 'hero' ? 'mr-2' : 'mb-1'} />
+            <span className={layout === 'hero' ? 'whitespace-nowrap' : undefined}>
               {isCheckIn
                 ? (hasPriorSessions ? 'Check In Again' : 'Check In')
                 : 'Check Out'
@@ -207,9 +213,7 @@ export function CheckInButton({ record }: CheckInButtonProps) {
         )}
       </Button>
       {/* Current date display */}
-      <p className="mt-4 text-sm text-ink-secondary">
-        {formatDate(new Date())}
-      </p>
+      {layout === 'circle' && <p className="mt-4 text-sm text-ink-secondary">{formatDate(new Date())}</p>}
 
       {/* Coordinates display */}
       {coordinates && (

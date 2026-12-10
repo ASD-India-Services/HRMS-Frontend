@@ -80,7 +80,6 @@ export function FormField({
   const showError = touched && error;
   const fieldId = `field-${field.name}`;
   const errorId = `${fieldId}-error`;
-  const helpId = `${fieldId}-help`;
 
   const baseInputClasses = `w-full px-3 py-2 border rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary-main focus:border-primary-main disabled:bg-grey-500/10 disabled:cursor-not-allowed ${
     showError
@@ -88,12 +87,7 @@ export function FormField({
       : 'border-grey-500/30'
   }`;
 
-  const describedBy = [
-    showError ? errorId : null,
-    field.helpText ? helpId : null,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const describedBy = showError ? errorId : '';
 
   return (
     <div className="flex flex-col gap-1" data-field={field.name}>
@@ -103,12 +97,6 @@ export function FormField({
       </label>
 
       {renderInput()}
-
-      {field.helpText && !showError && (
-        <p id={helpId} className="text-xs text-ink-secondary">
-          {field.helpText}
-        </p>
-      )}
 
       {showError && (
         <p id={errorId} className="text-xs text-error-main" role="alert">

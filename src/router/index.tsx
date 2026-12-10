@@ -108,6 +108,7 @@ const Promotions = lazy(() => import('@/pages/Promotions'));
 const Gratuity = lazy(() => import('@/pages/Gratuity'));
 const AppointmentLetters = lazy(() => import('@/pages/AppointmentLetters'));
 const Policies = lazy(() => import('@/pages/Policies'));
+const Announcements = lazy(() => import('@/pages/Announcements'));
 const HRSettings = lazy(() => import('@/pages/HRSettings'));
 const Meetings = lazy(() => import('@/pages/Meetings'));
 const EmployeeBonusPoints = lazy(() => import('@/pages/EmployeeBonusPoints'));
@@ -872,6 +873,14 @@ export const router = createBrowserRouter([
         element: permGatedAny(['policies.view', 'documents.view'], <Policies />),
       },
       {
+        path: 'announcements',
+        element: permGated('announcements.view', <Announcements />),
+      },
+      {
+        path: 'settings/announcements',
+        element: <Navigate to="/settings/general-settings#announcement-config" replace />,
+      },
+      {
         path: 'hr-settings',
         element: permGatedAny(['hr_settings.view', 'hr_settings.manage', 'roles.manage'], <HRSettings />),
       },
@@ -1022,10 +1031,6 @@ export const router = createBrowserRouter([
       // ─── Admin: Roles & Permissions ────────────────────────────
       {
         path: 'permissions/dashboard',
-        element: permGated('roles.manage', <PermissionDashboard />),
-      },
-      {
-        path: 'admin/permissions/dashboard',
         element: permGated('roles.manage', <PermissionDashboard />),
       },
       {

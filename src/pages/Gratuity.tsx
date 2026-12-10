@@ -114,7 +114,6 @@ function RuleFormModal({
           <div>
             <label className="block text-sm font-medium text-ink-primary mb-1">Salary Components (comma-separated) *</label>
             <Input type="text" required value={form.salary_components} onChange={e => setForm(p => ({ ...p, salary_components: e.target.value }))} placeholder="Basic, DA"/>
-            <p className="mt-1 text-xs text-ink-disabled">These salary components will be summed to get the base salary for calculation</p>
           </div>
 
           {/* Description */}

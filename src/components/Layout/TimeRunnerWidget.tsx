@@ -131,13 +131,13 @@ export function TimeRunnerWidget() {
     <button
       type="button"
       onClick={() => navigate('/attendance/check-in')}
-      className="group flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md border border-blue-500 hover:border-blue-600 bg-white hover:bg-blue-50/50 text-blue-600 hover:text-blue-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 cursor-pointer select-none"
+      className="group flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-md border border-primary-main hover:border-primary-dark bg-surface-paper hover:bg-primary-lighter/60 text-primary-main hover:text-primary-dark shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-main focus:ring-offset-1 cursor-pointer select-none"
       title={tooltipText}
       aria-label={`Workday Time Runner: ${displayTime}`}
     >
       {/* Punch / Log door icon with right arrow */}
       <svg
-        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 shrink-0 transition-transform ${
+        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary-main group-hover:text-primary-dark shrink-0 transition-transform ${
           isCurrentlyIn ? 'group-hover:translate-x-0.5' : ''
         }`}
         fill="none"
@@ -154,7 +154,7 @@ export function TimeRunnerWidget() {
       </svg>
 
       {/* Live Running Timer Display */}
-      <span className="font-mono text-[13px] sm:text-[14px] font-semibold tracking-tight text-blue-600 tabular-nums leading-none">
+      <span className="font-mono text-[13px] sm:text-[14px] font-semibold tracking-tight text-primary-main group-hover:text-primary-dark tabular-nums leading-none">
         {displayTime}
       </span>
     </button>

@@ -1146,9 +1146,6 @@ export function RecruitmentStages() {
                   onChange={(e) => setFormSlug(e.target.value)}
                   className="mt-1 font-mono"
                 />
-                <p className="mt-1 text-[11px] text-ink-disabled">
-                  Used internally for status workflows and automated candidate tracking.
-                </p>
               </div>
 
               {/* Sequence Order */}

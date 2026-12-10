@@ -26,6 +26,8 @@ import { DateRangeFilter, getDefaultDateRange } from './dashboard/DateRangeFilte
 import type { DateRange } from './dashboard/DateRangeFilter';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { AnnouncementsWidget } from './dashboard/AnnouncementsWidget';
+import { CelebrationsWidget } from './dashboard/CelebrationsWidget';
 
 /** Roles that see the full organisation-wide admin/HR dashboard */
 const ADMIN_ROLES = ['org_admin', 'hr_manager', 'hr', 'admin', 'administrator', 'superadmin', 'org admin'];
@@ -46,8 +48,8 @@ export default function Dashboard() {
   const subtitle = isAdmin
     ? "Here's an overview of your entire organization's HR operations."
     : isManager
-    ? "Here's an overview of your team's HR status and pending actions."
-    : "Here's your personal HR overview for today.";
+      ? "Here's an overview of your team's HR status and pending actions."
+      : "Here's your personal HR overview for today.";
 
   return (
     <PageContainer>
@@ -70,6 +72,8 @@ export default function Dashboard() {
         /* ── Admin / HR Manager View ───────────────────────────────────────── */
         <div className="space-y-6">
           <MetricsSection />
+          <AnnouncementsWidget />
+          <CelebrationsWidget />
           <ChartsGrid dateRange={dateRange} />
         </div>
       ) : isManager ? (

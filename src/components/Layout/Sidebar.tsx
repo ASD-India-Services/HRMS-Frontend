@@ -19,10 +19,13 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { usePermissions, useUser } from '@platform/auth-sdk';
 import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
-import { getFilteredNavigation, type NavGroup } from '@/config/navigation';
+import type { AccessibilityFeatureKey } from '@/hooks/useHrmsPermissions';
+import { getFilteredNavigation, navigationConfig, type NavGroup } from '@/config/navigation';
 import { Iconify } from '@/components/Iconify';
 import { IconButton } from '@/components/ui/Button';
 import { NavIcon } from './NavIcon';
+import digiHrmsMark from '@/assets/Icon just logo.png';
+import digiHrmsWordmark from '@/assets/Icon.png';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -50,7 +53,7 @@ function MiniTooltip({ label }: { label: string }) {
 export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: SidebarProps) {
   const { hasFeature } = usePermissions();
   const { role } = useUser();
-  const { hasPermission, roleName } = useHrmsPermissionsContext();
+  const { hasPermission, canAccessFeature, roleName } = useHrmsPermissionsContext();
   const location = useLocation();
 
   // Admin roles bypass permission and feature checks (full access)
@@ -76,38 +79,47 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
     [isAdmin, hasFeature],
   );
 
-  // Filter navigation based on HRMS permissions and feature flags
-  const visibleGroups = useMemo(
-    () => getFilteredNavigation(effectiveHasPermission, effectiveHasFeature),
-    [effectiveHasPermission, effectiveHasFeature],
+  const effectiveCanAccessFeature = useCallback(
+    (key: AccessibilityFeatureKey) => (isAdmin ? true : canAccessFeature(key)),
+    [isAdmin, canAccessFeature],
   );
 
-  const matchesGroup = (group: NavGroup) =>
-    group.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'));
+  // Filter navigation based on HRMS permissions, accessibility restrictions, and feature flags
+  const visibleGroups = useMemo(
+    () => getFilteredNavigation(effectiveHasPermission, effectiveHasFeature, effectiveCanAccessFeature),
+    [effectiveHasPermission, effectiveHasFeature, effectiveCanAccessFeature],
+  );
+
+  // Resolve a single module for the current path. Exact sidebar links take
+  // precedence; for detail routes, use the longest route-boundary prefix.
+  const routeGroupLabel = navigationConfig
+    .flatMap((group) => group.items.map((item) => ({ group, href: item.href })))
+    .filter(({ href }) =>
+      location.pathname === href || (href !== '/' && location.pathname.startsWith(`${href}/`)),
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0]?.group.label;
+  const visibleGroupLabels = visibleGroups.map((group) => group.label).join('|');
 
   // Keep the current module expanded by default, with the other modules collapsed.
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     visibleGroups.forEach((g) => {
-      initial[g.label] = matchesGroup(g);
+      initial[g.label] = g.label === routeGroupLabel;
     });
     return initial;
   });
+  const [selectedGroupLabel, setSelectedGroupLabel] = useState(routeGroupLabel);
 
   // Ensure active route's group stays expanded upon route changes. Use the
   // label as the dependency because getFilteredNavigation returns a new array
   // on each render; depending on that array causes an update loop.
-  const activeGroupLabel = visibleGroups.find((g) =>
-      g.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'))
-    )?.label;
-
   useEffect(() => {
-    if (activeGroupLabel) {
-      setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === activeGroupLabel])));
-    }
-  }, [activeGroupLabel]);
+    setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === routeGroupLabel])));
+    setSelectedGroupLabel(routeGroupLabel);
+  }, [routeGroupLabel, visibleGroupLabels]);
 
   const toggleGroup = (label: string) => {
+    setSelectedGroupLabel(label);
     if (isCollapsed) {
       onToggleCollapse();
       setExpandedGroups(Object.fromEntries(visibleGroups.map((group) => [group.label, group.label === label])));
@@ -118,10 +130,6 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
       [label]: !prev[label],
     }));
   };
-
-  /** Check if any item in a group is active */
-  const isGroupActive = (group: NavGroup) =>
-    group.items.some((item) => location.pathname === item.href || location.pathname.startsWith(item.href + '/'));
 
   return (
     <>
@@ -148,24 +156,27 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
       >
         {/* Logo area */}
         <div className={`flex h-header shrink-0 items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
-          <div className="flex items-center gap-3 overflow-hidden">
+          {isCollapsed ? (
             <img
-              src="/brand/digihrms-mark.svg"
-              alt="DigiHRMS"
-              className="h-9 w-9 flex-shrink-0"
+              src={digiHrmsMark}
+              alt="Digi HRMS"
+              className="h-10 w-10 object-contain"
             />
-            {!isCollapsed && (
-              <span className="text-lg font-bold tracking-tight text-ink-primary">DigiHRMS</span>
-            )}
-          </div>
-          {!isCollapsed && (
-            <IconButton
-              icon="chevron-right"
-              size="small"
-              onClick={onToggleCollapse}
-              className="hidden !h-8 !w-8 !rounded-full !border !border-divider !bg-surface-paper !text-ink-secondary !shadow-sm hover:!bg-surface-subtle md:inline-flex"
-              aria-label="Collapse sidebar"
-            />
+          ) : (
+            <>
+              <img
+                src={digiHrmsWordmark}
+                alt="Digi HRMS"
+                className="h-10 w-[210px] object-contain object-left"
+              />
+              <IconButton
+                icon="chevron-right"
+                size="small"
+                onClick={onToggleCollapse}
+                className="hidden !h-8 !w-8 flex-shrink-0 !rounded-full !border !border-divider !bg-surface-paper !text-ink-secondary !shadow-sm hover:!bg-surface-subtle md:inline-flex"
+                aria-label="Collapse sidebar"
+              />
+            </>
           )}
         </div>
 
@@ -190,7 +201,7 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
             )}
             {visibleGroups.map((group, groupIdx) => {
               const groupExpanded = Boolean(expandedGroups[group.label]);
-              const groupActive = isGroupActive(group);
+              const groupActive = group.label === selectedGroupLabel;
 
               return (
                 <div key={group.label}>
@@ -203,10 +214,13 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
                     <NavLink
                       to={group.items[0].href}
                       end
-                      onClick={onClose}
-                      className={({ isActive }) => isCollapsed
-                        ? `${itemMini} ${isActive ? itemActive : itemIdle}`
-                        : `${itemExpanded} ${isActive ? itemActive : itemIdle}`
+                      onClick={() => {
+                        setSelectedGroupLabel(group.label);
+                        onClose();
+                      }}
+                      className={isCollapsed
+                        ? `${itemMini} ${groupActive ? itemActive : itemIdle}`
+                        : `${itemExpanded} ${groupActive ? itemActive : itemIdle}`
                       }
                       aria-label={isCollapsed ? group.label : undefined}
                     >
@@ -217,60 +231,67 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
                   ) : (
                     <>
 
-                  {/* Top-level module */}
-                  {!isCollapsed && (
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.label)}
-                      aria-expanded={groupExpanded}
-                      className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm transition-colors ${groupExpanded || groupActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        {group.icon && <NavIcon name={group.icon} className="h-5 w-5 flex-shrink-0" />}
-                        {group.label}
-                      </span>
-                      <Iconify
-                        icon={groupExpanded ? 'chevron-down' : 'chevron-right'}
-                        width={16}
-                        className="shrink-0 text-ink-primary"
-                      />
-                    </button>
-                  )}
-
-                  {/* Group items */}
-                  {(groupExpanded || isCollapsed) && (
-                    <ul className={isCollapsed ? 'space-y-0.5' : 'relative ml-6 mt-1 space-y-1 pt-1'}>
-                      {!isCollapsed && group.items.length > 1 && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-0 top-5 bottom-5 w-px bg-grey-300"
-                        />
+                      {/* Top-level module */}
+                      {!isCollapsed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.label)}
+                          aria-expanded={groupExpanded}
+                          className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm transition-colors ${groupActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            {group.icon && <NavIcon name={group.icon} className="h-5 w-5 flex-shrink-0" />}
+                            {group.label}
+                          </span>
+                          <Iconify
+                            icon={groupExpanded ? 'chevron-down' : 'chevron-right'}
+                            width={16}
+                            className="shrink-0 text-ink-primary"
+                          />
+                        </button>
                       )}
-                      {group.items.map((item) => (
-                        <li key={item.href} className={isCollapsed ? 'relative' : 'relative ml-4'}>
-                          <NavLink
-                            to={item.href}
-                            end={item.href === '/payroll' || item.href === '/recruitment' || item.href === '/leaves' || item.href === '/expenses'}
-                            onClick={onClose}
-                            className={({ isActive }) => isCollapsed
-                              ? `${itemMini} ${isActive ? itemActive : itemIdle}`
-                              : `relative flex min-h-10 items-center rounded-lg px-3 text-sm transition-colors ${isActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`
-                            }
-                          >
-                            {!isCollapsed && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute -left-4 top-1/2 h-px w-4 -translate-y-1/2 bg-grey-300"
-                              />
-                            )}
-                            {isCollapsed && <NavIcon name={item.icon} className="h-6 w-6 flex-shrink-0" />}
-                            {!isCollapsed && <span className="truncate">{item.label}</span>}
-                            {isCollapsed && <MiniTooltip label={item.label} />}
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+
+                      {isCollapsed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(group.label)}
+                          aria-label={`Expand ${group.label} navigation`}
+                          className={`${itemMini} ${groupActive ? itemActive : itemIdle}`}
+                        >
+                          {group.icon && <NavIcon name={group.icon} className="h-6 w-6 flex-shrink-0" />}
+                          <MiniTooltip label={group.label} />
+                        </button>
+                      )}
+
+                      {/* Group items */}
+                      {!isCollapsed && groupExpanded && (
+                        <ul className="relative ml-6 mt-1 space-y-1 pt-1">
+                          {group.items.length > 1 && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0 top-5 bottom-5 w-px bg-grey-300"
+                            />
+                          )}
+                          {group.items.map((item) => (
+                            <li key={item.href} className="relative ml-4">
+                              <NavLink
+                                to={item.href}
+                                end
+                                onClick={onClose}
+                                className={({ isActive }) =>
+                                  `relative flex min-h-10 items-center rounded-lg px-3 text-sm transition-colors ${isActive ? 'bg-grey-100 font-bold text-ink-primary' : 'text-ink-primary hover:bg-grey-100'}`
+                                }
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-4 top-1/2 h-px w-4 -translate-y-1/2 bg-grey-300"
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </NavLink>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </>
                   )}
                 </div>
@@ -279,19 +300,6 @@ export function Sidebar({ isOpen, isCollapsed, onClose, onToggleCollapse }: Side
           </div>
         </nav>
 
-        {/* Bottom section — profile */}
-        <div className="shrink-0 border-t border-dashed border-divider p-3">
-          <NavLink
-            to="/profile"
-            className={({ isActive }) =>
-              `${isCollapsed ? itemMini : itemExpanded} ${isActive ? itemActive : itemIdle}`
-            }
-          >
-            <NavIcon name="profile" className="h-6 w-6 flex-shrink-0" />
-            {!isCollapsed && <span className="truncate">My Profile</span>}
-            {isCollapsed && <MiniTooltip label="My Profile" />}
-          </NavLink>
-        </div>
       </aside>
     </>
   );

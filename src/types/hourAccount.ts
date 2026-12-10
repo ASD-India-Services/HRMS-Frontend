@@ -23,6 +23,7 @@ export interface HourAccount {
 }
 
 export interface HourAccountFilterParams {
+  mine?: string;
   search?: string;
   month?: string;
   year?: number | string;

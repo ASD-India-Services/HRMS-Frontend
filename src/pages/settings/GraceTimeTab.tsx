@@ -419,7 +419,6 @@ export function GraceTimeTab() {
                     value={formDefaultAllowedTime}
                     onChange={(e) => setFormDefaultAllowedTime(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-ink-secondary">Default permissible delay (e.g., 00:10:00 Hours).</p>
                 </div>
 
                 <div className="flex items-center justify-between py-1">
@@ -490,7 +489,6 @@ export function GraceTimeTab() {
                     value={formRecordAllowedTime}
                     onChange={(e) => setFormRecordAllowedTime(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-ink-secondary">Grace period format: HH:MM:SS Hours.</p>
                 </div>
 
                 <div>

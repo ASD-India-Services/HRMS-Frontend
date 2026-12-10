@@ -184,7 +184,6 @@ export function AttendanceBreakPointTab() {
                     value={formAutoValidateTill}
                     onChange={(e) => setFormAutoValidateTill(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-ink-secondary">Auto-validate attendance punches up to this daily time.</p>
                 </div>
 
                 <div>
@@ -198,7 +197,6 @@ export function AttendanceBreakPointTab() {
                     value={formMinHourToApproveOT}
                     onChange={(e) => setFormMinHourToApproveOT(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-ink-secondary">Minimum overtime duration required to qualify for OT approval.</p>
                 </div>
 
                 <div>
@@ -212,7 +210,6 @@ export function AttendanceBreakPointTab() {
                     value={formOtCutOffPerDay}
                     onChange={(e) => setFormOtCutOffPerDay(e.target.value)}
                   />
-                  <p className="mt-1 text-xs text-ink-secondary">Maximum daily overtime cut-off limit.</p>
                 </div>
 
                 <div>

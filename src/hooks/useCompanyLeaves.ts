@@ -82,6 +82,8 @@ export function useCreateCompanyLeave() {
       queryClient.invalidateQueries({ queryKey: ['work-records'] });
       queryClient.invalidateQueries({ queryKey: ['attendance'] });
       queryClient.invalidateQueries({ queryKey: ['eligible-attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-schedules'] });
     },
   });
 }
@@ -96,6 +98,8 @@ export function useUpdateCompanyLeave() {
       queryClient.invalidateQueries({ queryKey: ['work-records'] });
       queryClient.invalidateQueries({ queryKey: ['attendance'] });
       queryClient.invalidateQueries({ queryKey: ['eligible-attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-schedules'] });
     },
   });
 }
@@ -109,6 +113,8 @@ export function useDeleteCompanyLeave() {
       queryClient.invalidateQueries({ queryKey: ['work-records'] });
       queryClient.invalidateQueries({ queryKey: ['attendance'] });
       queryClient.invalidateQueries({ queryKey: ['eligible-attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['shift-schedules'] });
     },
   });
 }

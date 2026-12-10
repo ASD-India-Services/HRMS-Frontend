@@ -20,6 +20,7 @@ import { trainingWorkflow } from '@/config/workflows/training';
 import { DataTable, FilterBar, Pagination, useFilterSync } from '@/components/DataTable';
 import { formatDate } from '@/utils/formatters';
 import { WorkflowEngine } from '@/components/WorkflowEngine';
+import { StatusBadge } from '@/components/WorkflowEngine/StatusBadge';
 import { CreateButton } from '@/components/ActionButton';
 import { CrudModal } from '@/components/CrudModal';
 import type { FieldConfig } from '@/components/CrudModal';
@@ -100,13 +101,22 @@ function useTrainingColumns(): ColumnDef<TrainingEvent>[] {
       },
       {
         key: 'status',
-        header: 'Status & Actions',
+        header: 'Status',
+        sortable: false,
+        render: (value: unknown) => (
+          <StatusBadge status={String(value ?? '')} config={trainingWorkflow} />
+        ),
+      },
+      {
+        key: 'id',
+        header: 'Actions',
         sortable: false,
         render: (_value: unknown, row: TrainingEvent) => (
           <WorkflowEngine
             config={trainingWorkflow}
             record={{ ...row, id: row.id, status: row.status }}
             invalidateKeys={[[trainingEventsCrudConfig.queryKey, 'list']]}
+            showStatus={false}
           />
         ),
       },

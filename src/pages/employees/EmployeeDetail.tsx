@@ -7,9 +7,11 @@
 
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEmployee } from '@/hooks/useEmployee';
 import { useHRSettings } from '@/hooks/useHRSettings';
+import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
+import { AccessDenied } from '@/components/AccessDenied';
 import { UserPermissionsPanel } from '@/pages/admin/UserPermissionsPanel';
 import { EmployeeStatusChange } from '@/pages/employees/EmployeeStatusChange';
 import { Can } from '@/components/Can/Can';
@@ -49,7 +51,26 @@ export function EmployeeDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: employee, isLoading, isError, error } = useEmployee(id);
+  const { canAccessFeature, isLoading: permissionsLoading } = useHrmsPermissionsContext();
+  const canViewDetailed = canAccessFeature('default_employee_detailed_view');
+  const { data: myEmployee, isLoading: myEmployeeLoading } = useQuery<{
+    id?: string;
+    employee_id?: string;
+  }>({
+    queryKey: ['employee', 'me'],
+    queryFn: () => api.get('/api/v1/employees/me/').then((r) => r.data),
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    enabled: !canViewDetailed,
+  });
+  const isOwnProfile = Boolean(
+    id &&
+      myEmployee &&
+      (String(myEmployee.id) === id || String(myEmployee.employee_id) === id),
+  );
+  const canLoadDetail =
+    !permissionsLoading && (canViewDetailed || (!myEmployeeLoading && isOwnProfile));
+  const { data: employee, isLoading, isError, error } = useEmployee(id, canLoadDetail);
   const { data: hrSettings } = useHRSettings();
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -96,7 +117,7 @@ export function EmployeeDetail() {
     { key: 'effective_date', label: 'Effective Date', type: 'date', required: true },
   ];
 
-  if (isLoading) {
+  if (permissionsLoading || (!canViewDetailed && myEmployeeLoading) || isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-main border-t-transparent" />
@@ -105,7 +126,15 @@ export function EmployeeDetail() {
     );
   }
 
+  if (!canViewDetailed && !isOwnProfile) {
+    return <AccessDenied />;
+  }
+
   if (isError) {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+    if (status === 403) {
+      return <AccessDenied />;
+    }
     return (
       <PageContainer maxWidth="lg">
         <div className="rounded-card bg-error-lighter p-4">
@@ -184,11 +213,10 @@ export function EmployeeDetail() {
                   return (
                     <span
                       key={tagTitle}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        isHighlighted
-                          ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold shadow-xs'
-                          : 'bg-surface-neutral text-ink-primary border border-divider'
-                      }`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${isHighlighted
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold shadow-xs'
+                        : 'bg-surface-neutral text-ink-primary border border-divider'
+                        }`}
                       title={isHighlighted ? 'Highlighted History Tag' : 'History Tag'}
                     >
                       <Iconify

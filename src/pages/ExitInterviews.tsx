@@ -671,9 +671,6 @@ export default function ExitInterviews() {
                   onChange={(e) => handleNoticeDaysChange(Number(e.target.value))}
                   required
                 />
-                <p className="text-xs text-ink-disabled mt-1">
-                  Auto-filled from Settings ({hrSettings?.notice_period_days ?? 30} days configured).
-                </p>
               </div>
             </div>
 
@@ -687,9 +684,6 @@ export default function ExitInterviews() {
                 onChange={(e) => setNewResignationForm((p) => ({ ...p, requested_relieving_date: e.target.value }))}
                 required
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                Calculated automatically from your resignation date + notice period.
-              </p>
             </div>
 
             <div>
@@ -762,9 +756,6 @@ export default function ExitInterviews() {
                 value={approvedRelievingDate}
                 onChange={(e) => setApprovedRelievingDate(e.target.value)}
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                Approving this request will automatically update the employee status to <span className="font-semibold">On Notice</span>.
-              </p>
             </div>
 
             <div>

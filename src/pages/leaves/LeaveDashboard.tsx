@@ -14,10 +14,8 @@ import {
 } from 'recharts';
 import api from '@/lib/api';
 import { LEAVES } from '@/lib/endpoints';
-import { useEmployees } from '@/hooks/useEmployees';
 import { useLeaveBalances } from '@/hooks/useLeaves';
 import { formatDate } from '@/utils/formatters';
-import type { Employee } from '@/types/employee';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ButtonLink, IconButton } from '@/components/ui/Button';
@@ -64,6 +62,8 @@ interface HolidayEntry {
   id: string;
   name: string;
   date: string;
+  description?: string;
+  holiday_date?: string;
   type?: string;
 }
 
@@ -215,9 +215,17 @@ export default function LeaveDashboard() {
     return allConfiguredLeaveTypes.map((t) => t.name);
   }, [allConfiguredLeaveTypes]);
 
-  // ─── 5. Fetch Active Employees ────────────────────────────────────────────
-  const { data: employeesResponse } = useEmployees({ page_size: 200, status: 'active' });
-  const employees: Employee[] = useMemo(() => employeesResponse?.results || [], [employeesResponse]);
+  const { data: pendingAppsResponse } = useQuery<{ count?: number }>({
+    queryKey: ['leave-applications', 'dashboard-pending-count'],
+    queryFn: async () => {
+      try {
+        const res = await api.get(LEAVES.APPLICATIONS, { params: { status: 'pending', page_size: 1 } });
+        return res.data;
+      } catch {
+        return { count: 0 };
+      }
+    },
+  });
 
   // ─── 6. Fetch Holidays ────────────────────────────────────────────────────
   const { data: holidaysResponse } = useQuery<{ results?: HolidayEntry[] } | HolidayEntry[]>({
@@ -227,10 +235,17 @@ export default function LeaveDashboard() {
         const res = await api.get('/api/v1/holidays/holiday-lists/');
         const data = res.data;
         const lists = Array.isArray(data) ? data : data?.results || [];
-        if (lists.length > 0 && lists[0]?.id) {
-          const entriesRes = await api.get(`/api/v1/holidays/holiday-lists/${lists[0].id}/entries/`);
+        const preferredList = lists.find((l: any) => l?.is_default) || lists[0];
+        if (preferredList?.id) {
+          const entriesRes = await api.get(`/api/v1/holidays/holiday-lists/${preferredList.id}/entries/`);
           const entriesData = entriesRes.data;
-          return Array.isArray(entriesData) ? entriesData : entriesData?.results || [];
+          const rawEntries = Array.isArray(entriesData) ? entriesData : entriesData?.results || [];
+          return rawEntries.map((entry: any) => ({
+            id: entry.id,
+            name: entry.name || entry.description || 'Holiday',
+            date: entry.date || entry.holiday_date || '',
+            type: entry.type,
+          }));
         }
         return [];
       } catch {
@@ -316,13 +331,12 @@ export default function LeaveDashboard() {
     return record.employee_name || 'Employee';
   };
 
-  // Helper to extract employee department (IT or IT Support)
+  // Helper to extract employee department
   const getEmployeeDept = (record: LeaveRecord): string => {
     if (typeof record.employee === 'object' && record.employee?.department?.name) {
-      const name = record.employee.department.name.trim();
-      return /support/i.test(name) ? 'IT Support' : 'IT';
+      return record.employee.department.name.trim();
     }
-    return 'IT';
+    return 'Unassigned';
   };
 
   // Helper to extract clean leave type name
@@ -332,18 +346,19 @@ export default function LeaveDashboard() {
     }
     if (record.leave_type_name) return record.leave_type_name;
     if (typeof record.leave_type === 'string') {
+      const leaveTypeStr = record.leave_type;
       const found = allConfiguredLeaveTypes.find(
-        (lt) => lt.id === record.leave_type || lt.name.toLowerCase() === record.leave_type?.toLowerCase()
+        (lt) => lt.id === leaveTypeStr || lt.name.toLowerCase() === leaveTypeStr.toLowerCase()
       );
       if (found) return found.name;
-      // Check if ID is a standard type
-      if (record.leave_type === '__lop__') return 'Loss of Pay';
+      if (leaveTypeStr === '__lop__') return 'Loss of Pay';
+      return leaveTypeStr || 'Leave';
     }
     if (record.reason && record.reason.startsWith('[')) {
       const match = record.reason.match(/^\[(.*?)\]/);
       if (match && match[1]) return match[1].trim();
     }
-    return record.leave_type || 'Leave';
+    return 'Leave';
   }, [allConfiguredLeaveTypes]);
 
   // ─── ADMIN METRICS & DATA ─────────────────────────────────────────────────
@@ -355,8 +370,11 @@ export default function LeaveDashboard() {
 
   // Card 1: Requests to Approve (all pending applications)
   const requestsToApproveCount = useMemo(() => {
+    if (typeof pendingAppsResponse?.count === 'number') {
+      return pendingAppsResponse.count;
+    }
     return allApplications.filter((a) => (a.status || '').toLowerCase() === 'pending').length;
-  }, [allApplications]);
+  }, [pendingAppsResponse, allApplications]);
 
   // Card 2: Approved Leaves In This Month
   const monthApprovedCount = useMemo(() => {
@@ -368,8 +386,9 @@ export default function LeaveDashboard() {
     return monthAllApplications.filter((a) => (a.status || '').toLowerCase() === 'rejected').length;
   }, [monthAllApplications]);
 
-  // On Leave Today
+  // On Leave Today (deduplicated per employee)
   const onLeaveEmployees = useMemo(() => {
+    const seen = new Set<string>();
     const list: { id: string; name: string }[] = [];
     allApplications.forEach((a) => {
       if ((a.status || '').toLowerCase() === 'approved') {
@@ -377,10 +396,17 @@ export default function LeaveDashboard() {
         const to = parseDateSafe(a.to_date) || from;
         const today = parseDateSafe(todayISO);
         if (from && to && today && from <= today && to >= today) {
-          list.push({
-            id: a.id,
-            name: getEmployeeName(a),
-          });
+          const empKey =
+            typeof a.employee === 'object' && a.employee?.id
+              ? String(a.employee.id)
+              : getEmployeeName(a);
+          if (!seen.has(empKey)) {
+            seen.add(empKey);
+            list.push({
+              id: a.id,
+              name: getEmployeeName(a),
+            });
+          }
         }
       }
     });
@@ -391,7 +417,6 @@ export default function LeaveDashboard() {
   const employeeLeavesChartData = useMemo(() => {
     const empMap = new Map<string, Record<string, string | number>>();
 
-    // Plot all applications for this month
     monthAllApplications.forEach((a) => {
       const empName = getEmployeeName(a);
       const typeName = getLeaveTypeName(a);
@@ -407,20 +432,8 @@ export default function LeaveDashboard() {
       entry[typeName] = (Number(entry[typeName]) || 0) + days;
     });
 
-    // If no applications in this month yet, provide fallback active employee entries
-    if (empMap.size === 0 && employees.length > 0) {
-      employees.slice(0, 8).forEach((emp, i) => {
-        const name = `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `Employee ${i + 1}`;
-        const initObj: Record<string, string | number> = { name };
-        activeLeaveTypeNames.forEach((t, tIdx) => {
-          initObj[t] = tIdx === (i % activeLeaveTypeNames.length) ? (1 + (i % 2)) : 0;
-        });
-        empMap.set(name, initObj);
-      });
-    }
-
     return Array.from(empMap.values());
-  }, [monthAllApplications, employees, activeLeaveTypeNames, getLeaveTypeName]);
+  }, [monthAllApplications, activeLeaveTypeNames, getLeaveTypeName]);
 
   // Paged slice of employees (6 per page)
   const pagedEmployeeLeaves = useMemo(() => {
@@ -431,12 +444,9 @@ export default function LeaveDashboard() {
 
   const maxEmployeePages = Math.max(1, Math.ceil(employeeLeavesChartData.length / 6));
 
-  // Bottom Row Col 1: Department Leaves (IT and IT Support Only)
+  // Bottom Row Col 1: Department Leaves
   const departmentLeavesData = useMemo(() => {
-    const deptTotals: Record<string, number> = {
-      'IT': 0,
-      'IT Support': 0,
-    };
+    const deptTotals: Record<string, number> = {};
 
     monthAllApplications.forEach((a) => {
       const days = Number(a.total_days) || 1;
@@ -444,39 +454,24 @@ export default function LeaveDashboard() {
       deptTotals[dept] = (deptTotals[dept] || 0) + days;
     });
 
-    if (deptTotals['IT'] === 0 && deptTotals['IT Support'] === 0) {
-      deptTotals['IT'] = 12;
-      deptTotals['IT Support'] = 8;
-    }
-
-    return Object.entries(deptTotals).map(([name, value]) => ({
-      name,
-      value,
-    }));
+    return Object.entries(deptTotals)
+      .filter(([, value]) => value > 0)
+      .map(([name, value]) => ({ name, value }));
   }, [monthAllApplications]);
 
   // Bottom Row Col 2: Leave Type - Count of leaves (Donut Chart)
   const leaveTypeCountData = useMemo(() => {
     const counts: Record<string, number> = {};
-    activeLeaveTypeNames.forEach((t) => (counts[t] = 0));
 
     monthAllApplications.forEach((a) => {
       const type = getLeaveTypeName(a);
       counts[type] = (counts[type] || 0) + 1;
     });
 
-    const totalCount = Object.values(counts).reduce((acc, c) => acc + c, 0);
-    if (totalCount === 0) {
-      activeLeaveTypeNames.forEach((t, idx) => {
-        counts[t] = [5, 9, 3, 2, 4][idx % 5] || 2;
-      });
-    }
-
-    return Object.entries(counts).map(([name, value]) => ({
-      name,
-      value,
-    }));
-  }, [monthAllApplications, activeLeaveTypeNames, getLeaveTypeName]);
+    return Object.entries(counts)
+      .filter(([, value]) => value > 0)
+      .map(([name, value]) => ({ name, value }));
+  }, [monthAllApplications, getLeaveTypeName]);
 
   // Bottom Row Col 3: Weekly Leave Analytics (Line Chart)
   const weeklyLeaveData = useMemo(() => {
@@ -579,31 +574,32 @@ export default function LeaveDashboard() {
   );
 
   return (
-    <PageContainer>
+    <PageContainer className="-mt-[62px]">
       <PageHeader
         title="Leave Dashboard"
         subtitle="Leave requests, balances, holidays and leave analytics."
-        actions={
-          <>
-            {isAdmin && (
-              <IconButton icon="refresh" aria-label="Refresh requests" title="Refresh Requests" onClick={() => refetchAllApps()} />
-            )}
-            <ButtonLink to="/leaves/approvals" startIcon={<Iconify icon="leaveApprovals" />}>
-              Leave Approvals
-            </ButtonLink>
-          </>
-        }
+        className="mb-0 min-h-0"
       />
 
-      <Tabs
-        aria-label="Dashboard view"
-        value={dashboardView}
-        onChange={setDashboardView}
-        items={[
-          { value: 'admin', label: 'Admin Dashboard' },
-          { value: 'personal', label: 'Personal Dashboard' },
-        ]}
-      />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          aria-label="Dashboard view"
+          value={dashboardView}
+          onChange={setDashboardView}
+          items={[
+            { value: 'admin', label: 'Admin Dashboard' },
+            { value: 'personal', label: 'Personal Dashboard' },
+          ]}
+        />
+        <div className="flex shrink-0 items-center gap-2">
+          {isAdmin && (
+            <IconButton icon="refresh" aria-label="Refresh requests" title="Refresh Requests" onClick={() => refetchAllApps()} />
+          )}
+          <ButtonLink to="/leaves/approvals" startIcon={<Iconify icon="leaveApprovals" />}>
+            Leave Approvals
+          </ButtonLink>
+        </div>
+      </div>
 
       <div className="space-y-6">
         {/* Top cards */}
@@ -651,6 +647,7 @@ export default function LeaveDashboard() {
                 <ChartCard
                   title="Employee Leaves"
                   subtitle={maxEmployeePages > 1 ? `Page ${employeePage + 1}/${maxEmployeePages}` : undefined}
+                  isEmpty={employeeLeavesChartData.length === 0}
                   action={
                     <div className="flex items-center gap-1">
                       <IconButton
@@ -814,14 +811,22 @@ export default function LeaveDashboard() {
 
             {/* Bottom row: Department Leaves, Leave Type donut, Weekly line */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <ChartCard title="Department Leaves" action={monthSelect('Department leaves month')}>
+              <ChartCard
+                title="Department Leaves"
+                action={monthSelect('Department leaves month')}
+                isEmpty={departmentLeavesData.length === 0}
+              >
                 <DonutChart
                   data={departmentLeavesData.map((d, idx) => ({ ...d, color: chartColors[idx % chartColors.length] }))}
                   formatValue={(item) => `${item.value} days`}
                 />
               </ChartCard>
 
-              <ChartCard title="Leave Type - Count of leaves" action={monthSelect('Leave type month')}>
+              <ChartCard
+                title="Leave Type - Count of leaves"
+                action={monthSelect('Leave type month')}
+                isEmpty={leaveTypeCountData.length === 0}
+              >
                 <DonutChart
                   data={leaveTypeCountData.map((d, idx) => ({ ...d, color: chartColors[idx % chartColors.length] }))}
                   formatValue={(item) => `${item.value} requests`}

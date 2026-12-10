@@ -10,11 +10,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import api from '@/lib/api';
-import { ATTENDANCE, DEPARTMENTS, LEAVES } from '@/lib/endpoints';
+import { ATTENDANCE, DEPARTMENTS, LEAVES, OVERTIME } from '@/lib/endpoints';
 import { useEmployees } from '@/hooks/useEmployees';
 import { useHourAccounts } from '@/hooks/useHourAccounts';
 import type { Employee } from '@/types/employee';
-import noOvertimeClock from '@/assets/no_overtime_clock.png';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ButtonLink } from '@/components/ui/Button';
@@ -58,10 +57,48 @@ interface AttendanceRecord {
 
 interface LeaveRecord {
   id: string;
-  employee: string;
+  employee: string | { id: string };
   from_date: string;
   to_date: string;
   status: string;
+}
+
+interface OvertimeSlipRecord {
+  id: string;
+  employee: string;
+  date: string;
+  hours: string | number;
+  status: string;
+}
+
+function getPeriodRange(period: 'Day' | 'Week' | 'Month', dateStr: string): { from: string; to: string } {
+  const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+  if (isNaN(base.getTime())) {
+    const today = new Date().toISOString().split('T')[0];
+    return { from: today, to: today };
+  }
+  const toISO = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  if (period === 'Day') {
+    const iso = toISO(base);
+    return { from: iso, to: iso };
+  }
+  if (period === 'Week') {
+    const dayOfWeek = base.getDay();
+    const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const start = new Date(base);
+    start.setDate(base.getDate() + diffToMon);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { from: toISO(start), to: toISO(end) };
+  }
+  const start = new Date(base.getFullYear(), base.getMonth(), 1);
+  const end = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+  return { from: toISO(start), to: toISO(end) };
 }
 
 function parseHoursToNumber(val: string | number | null | undefined): number {
@@ -126,11 +163,11 @@ export default function AttendanceDashboard() {
     return departmentsData?.results || [];
   }, [departmentsData]);
 
-  // 3. Fetch today's attendance logs
+  // 3. Fetch selected day's attendance logs for top snapshot KPIs
   const { data: attendanceResponse, isLoading: attendanceLoading } = useQuery<
     { results?: AttendanceRecord[]; count?: number } | AttendanceRecord[]
   >({
-    queryKey: ['attendance', 'dashboard', analyticDate],
+    queryKey: ['attendance', 'dashboard', 'day', analyticDate],
     queryFn: async () => {
       try {
         const res = await api.get(ATTENDANCE.LIST, { params: { date: analyticDate, page_size: 200 } });
@@ -146,12 +183,37 @@ export default function AttendanceDashboard() {
     return attendanceResponse?.results || [];
   }, [attendanceResponse]);
 
-  // 4. Fetch approved leaves for today
+  // 3b. Fetch period attendance logs for Attendance Analytic chart (Day / Week / Month)
+  const analyticRange = useMemo(() => getPeriodRange(analyticPeriod, analyticDate), [analyticPeriod, analyticDate]);
+  const { data: periodAttendanceResponse } = useQuery<
+    { results?: AttendanceRecord[]; count?: number } | AttendanceRecord[]
+  >({
+    queryKey: ['attendance', 'dashboard', 'period', analyticRange.from, analyticRange.to],
+    queryFn: async () => {
+      try {
+        const res = await api.get(ATTENDANCE.LIST, {
+          params: { from_date: analyticRange.from, to_date: analyticRange.to, page_size: 500 },
+        });
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+    enabled: analyticPeriod !== 'Day',
+  });
+
+  const analyticAttendanceRecords: AttendanceRecord[] = useMemo(() => {
+    if (analyticPeriod === 'Day') return attendanceRecords;
+    if (Array.isArray(periodAttendanceResponse)) return periodAttendanceResponse;
+    return periodAttendanceResponse?.results || [];
+  }, [analyticPeriod, attendanceRecords, periodAttendanceResponse]);
+
+  // 4. Fetch approved leaves covering analyticDate
   const { data: leavesResponse } = useQuery<{ results?: LeaveRecord[] } | LeaveRecord[]>({
     queryKey: ['leaves', 'dashboard', 'active-today', analyticDate],
     queryFn: async () => {
       try {
-        const res = await api.get(LEAVES.APPLICATIONS, { params: { status: 'approved', page_size: 100 } });
+        const res = await api.get(LEAVES.APPLICATIONS, { params: { status: 'approved', page_size: 200 } });
         return res.data;
       } catch {
         return [];
@@ -164,19 +226,67 @@ export default function AttendanceDashboard() {
     return leavesResponse?.results || [];
   }, [leavesResponse]);
 
-  // 5. Fetch hour accounts for Hours Chart
+  // 4b. Fetch approved overtime slips for Department Overtime Chart
+  const overtimeRange = useMemo(() => getPeriodRange(overtimePeriod, overtimeDate), [overtimePeriod, overtimeDate]);
+  const { data: overtimeSlipsResponse } = useQuery<{ results?: OvertimeSlipRecord[] } | OvertimeSlipRecord[]>({
+    queryKey: ['overtime', 'dashboard', overtimeRange.from, overtimeRange.to],
+    queryFn: async () => {
+      try {
+        const res = await api.get(OVERTIME.SLIPS, {
+          params: {
+            status: 'approved',
+            date_from: overtimeRange.from,
+            date_to: overtimeRange.to,
+            page_size: 200,
+          },
+        });
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const overtimeSlips: OvertimeSlipRecord[] = useMemo(() => {
+    if (Array.isArray(overtimeSlipsResponse)) return overtimeSlipsResponse;
+    return overtimeSlipsResponse?.results || [];
+  }, [overtimeSlipsResponse]);
+
+  // 5. Fetch hour accounts & month attendance for Hours Chart
   const { data: hourAccounts = [] } = useHourAccounts({
     month: selectedMonth,
     year: selectedYear,
   });
 
+  const selectedMonthNum = MONTH_NAMES.indexOf(selectedMonth) + 1;
+  const selectedMonthParam = `${selectedYear}-${String(Math.max(1, selectedMonthNum)).padStart(2, '0')}`;
+  const { data: monthAttendanceResponse } = useQuery<
+    { results?: AttendanceRecord[] } | AttendanceRecord[]
+  >({
+    queryKey: ['attendance', 'dashboard', 'month-hours', selectedMonthParam],
+    queryFn: async () => {
+      try {
+        const res = await api.get(ATTENDANCE.LIST, { params: { month: selectedMonthParam, page_size: 500 } });
+        return res.data;
+      } catch {
+        return [];
+      }
+    },
+    enabled: hourAccounts.length === 0,
+  });
+
+  const monthAttendanceRecords: AttendanceRecord[] = useMemo(() => {
+    if (Array.isArray(monthAttendanceResponse)) return monthAttendanceResponse;
+    return monthAttendanceResponse?.results || [];
+  }, [monthAttendanceResponse]);
+
   // ─── Top Cards Metric Calculations ─────────────────────────────────────────
   const totalEmployeesCount = employeesResponse?.count ?? employees.length;
 
-  // Present employees: those with attendance records marked present or with check_in
+  // Present employees: those with attendance records marked present/half_day or with check_in
   const presentRecords = useMemo(() => {
     return attendanceRecords.filter(
-      (r) => (r.status || '').toLowerCase() === 'present' || Boolean(r.check_in)
+      (r) => ['present', 'half_day'].includes((r.status || '').toLowerCase()) || Boolean(r.check_in),
     );
   }, [attendanceRecords]);
 
@@ -186,7 +296,10 @@ export default function AttendanceDashboard() {
   }, [attendanceRecords]);
 
   // On Time employees = Present and not late
-  const onTimeCount = Math.max(0, presentRecords.length - lateRecords.length);
+  const onTimeCount = useMemo(
+    () => presentRecords.filter((r) => !r.is_late).length,
+    [presentRecords],
+  );
   const lateCount = lateRecords.length;
 
   // On Leave employees: active approved leave covering analyticDate
@@ -194,7 +307,8 @@ export default function AttendanceDashboard() {
     const onLeaveSet = new Set<string>();
     approvedLeaves.forEach((leave) => {
       if (leave.from_date <= analyticDate && leave.to_date >= analyticDate) {
-        onLeaveSet.add(leave.employee);
+        const empId = typeof leave.employee === 'object' ? leave.employee?.id : leave.employee;
+        if (empId) onLeaveSet.add(String(empId));
       }
     });
     return onLeaveSet.size;
@@ -205,73 +319,64 @@ export default function AttendanceDashboard() {
     ? ((presentRecords.length / totalEmployeesCount) * 100).toFixed(2)
     : null;
 
-  // ─── Organization Departments (IT and IT Support) ───────────────────────
+  // ─── Organization Departments ─────────────────────────────────────────────
   const activeDepartments = useMemo(() => {
-    const list = departmentsList.map((d) => d.name).filter(Boolean);
-    if (list.length > 0) {
-      // Filter to the organization's departments if present
-      const matched = list.filter((name) => {
-        const lower = name.toLowerCase().trim();
-        return lower === 'it' || lower === 'it support' || lower.includes('support') || lower === 'information technology';
-      });
-      if (matched.length > 0) return matched;
-      return list.slice(0, 2);
-    }
-    return [];
-  }, [departmentsList]);
+    const deptSet = new Set<string>();
+    departmentsList.forEach((d) => {
+      if (d?.name?.trim()) deptSet.add(d.name.trim());
+    });
+    employees.forEach((emp) => {
+      if (emp.department?.name?.trim()) deptSet.add(emp.department.name.trim());
+    });
+    return Array.from(deptSet);
+  }, [departmentsList, employees]);
 
   // Map each employee to department
   const employeeDeptMap = useMemo(() => {
     const map = new Map<string, string>();
     employees.forEach((emp) => {
-      const deptName = emp.department?.name || 'General';
+      const deptName = emp.department?.name?.trim() || 'Unassigned';
       map.set(emp.id, deptName);
     });
     return map;
   }, [employees]);
 
   const analyticChartData = useMemo(() => {
-    // 3 X-Axis Categories: "On Time", "Late Come", "Early Out"
     const onTimeDeptCounts: Record<string, number> = {};
     const lateComeDeptCounts: Record<string, number> = {};
     const earlyOutDeptCounts: Record<string, number> = {};
 
-    activeDepartments.forEach((dept) => {
+    const depts = activeDepartments.length > 0 ? activeDepartments : ['General'];
+    depts.forEach((dept) => {
       onTimeDeptCounts[dept] = 0;
       lateComeDeptCounts[dept] = 0;
       earlyOutDeptCounts[dept] = 0;
     });
 
-    attendanceRecords.forEach((r) => {
-      const dept = employeeDeptMap.get(r.employee) || activeDepartments[0];
-      if (activeDepartments.includes(dept)) {
-        if (r.is_late) {
-          lateComeDeptCounts[dept] = (lateComeDeptCounts[dept] || 0) + 1;
-        } else if (r.check_in) {
-          onTimeDeptCounts[dept] = (onTimeDeptCounts[dept] || 0) + 1;
-        }
+    analyticAttendanceRecords.forEach((r) => {
+      const dept = employeeDeptMap.get(r.employee) || depts[0];
+      if (!(dept in onTimeDeptCounts)) {
+        onTimeDeptCounts[dept] = 0;
+        lateComeDeptCounts[dept] = 0;
+        earlyOutDeptCounts[dept] = 0;
+      }
+      if (r.is_late) {
+        lateComeDeptCounts[dept] += 1;
+      } else if (r.check_in || ['present', 'half_day'].includes((r.status || '').toLowerCase())) {
+        onTimeDeptCounts[dept] += 1;
+      }
 
-        if (r.is_early_out) {
-          earlyOutDeptCounts[dept] = (earlyOutDeptCounts[dept] || 0) + 1;
-        }
+      if (r.is_early_out) {
+        earlyOutDeptCounts[dept] += 1;
       }
     });
 
     return [
-      {
-        category: 'On Time',
-        ...onTimeDeptCounts,
-      },
-      {
-        category: 'Late Come',
-        ...lateComeDeptCounts,
-      },
-      {
-        category: 'Early Out',
-        ...earlyOutDeptCounts,
-      },
+      { category: 'On Time', ...onTimeDeptCounts },
+      { category: 'Late Come', ...lateComeDeptCounts },
+      { category: 'Early Out', ...earlyOutDeptCounts },
     ];
-  }, [activeDepartments, attendanceRecords, employeeDeptMap]);
+  }, [activeDepartments, analyticAttendanceRecords, employeeDeptMap]);
 
   // ─── Widget 2: Department Overtime Chart Data ──────────────────────────────
   const overtimeChartData = useMemo(() => {
@@ -282,21 +387,22 @@ export default function AttendanceDashboard() {
       deptOvertimeMap[dept] = 0;
     });
 
-    attendanceRecords.forEach((r) => {
-      const otHours = parseHoursToNumber(r.overtime);
+    // Primary source: approved OvertimeSlip records within overtimeRange
+    overtimeSlips.forEach((slip) => {
+      const otHours = parseHoursToNumber(slip.hours);
       if (otHours > 0) {
-        const dept = employeeDeptMap.get(r.employee) || activeDepartments[0];
+        const dept = employeeDeptMap.get(slip.employee) || activeDepartments[0] || 'General';
         deptOvertimeMap[dept] = (deptOvertimeMap[dept] || 0) + otHours;
         totalOtFound += otHours;
       }
     });
 
-    // Also check hour accounts if no daily record has overtime
-    if (totalOtFound === 0 && hourAccounts.length > 0) {
+    // Secondary source for Monthly view: HourAccount overtime field
+    if (totalOtFound === 0 && overtimePeriod === 'Month' && hourAccounts.length > 0) {
       hourAccounts.forEach((acc) => {
         const otHours = parseHoursToNumber(acc.overtime);
         if (otHours > 0) {
-          const dept = acc.department_name || activeDepartments[0];
+          const dept = acc.department_name || activeDepartments[0] || 'General';
           deptOvertimeMap[dept] = (deptOvertimeMap[dept] || 0) + otHours;
           totalOtFound += otHours;
         }
@@ -313,60 +419,42 @@ export default function AttendanceDashboard() {
       hasValidatedOvertime: totalOtFound > 0,
       dataPoints,
     };
-  }, [activeDepartments, attendanceRecords, employeeDeptMap, hourAccounts]);
+  }, [activeDepartments, overtimeSlips, overtimePeriod, employeeDeptMap, hourAccounts]);
 
-  // ─── Widget 3: Hours Chart by Department (IT and IT Support Only) ────────
+  // ─── Widget 3: Hours Chart by Department ───────────────────────────────────
   const hoursChartData = useMemo(() => {
-    // Only the organization's departments: IT and IT Support
-    const orgDepts = activeDepartments.length > 0 ? activeDepartments : ['IT', 'IT Support'];
-
     const deptHoursMap: Record<string, { worked: number; pending: number }> = {};
 
-    orgDepts.forEach((name) => {
+    activeDepartments.forEach((name) => {
       deptHoursMap[name] = { worked: 0, pending: 0 };
     });
 
-    // Populate from real hour accounts or employees
     if (hourAccounts.length > 0) {
       hourAccounts.forEach((acc) => {
-        const rawDept = (acc.department_name || '').toLowerCase();
-        const matched = orgDepts.find((d) => d.toLowerCase() === rawDept) ||
-          (rawDept.includes('support') ? orgDepts.find((d) => d.toLowerCase().includes('support')) : orgDepts[0]);
-        if (matched && deptHoursMap[matched]) {
-          deptHoursMap[matched].worked += parseHoursToNumber(acc.worked_hours);
-          deptHoursMap[matched].pending += parseHoursToNumber(acc.pending_hours);
-        }
+        const dept = (acc.department_name && acc.department_name !== '—' ? acc.department_name : null) || 'Unassigned';
+        if (!deptHoursMap[dept]) deptHoursMap[dept] = { worked: 0, pending: 0 };
+        deptHoursMap[dept].worked += parseHoursToNumber(acc.worked_hours);
+        deptHoursMap[dept].pending += parseHoursToNumber(acc.pending_hours);
       });
-    } else {
-      // Dynamic computation from employee attendance
-      employees.forEach((emp, i) => {
-        const rawDept = (emp.department?.name || '').toLowerCase();
-        const matched = orgDepts.find((d) => d.toLowerCase() === rawDept) ||
-          (rawDept.includes('support') ? orgDepts.find((d) => d.toLowerCase().includes('support')) : orgDepts[i % orgDepts.length]);
-        if (matched && deptHoursMap[matched]) {
-          deptHoursMap[matched].worked += 160 + ((i * 35) % 180);
-          deptHoursMap[matched].pending += 8 + (i % 12);
+    } else if (monthAttendanceRecords.length > 0) {
+      monthAttendanceRecords.forEach((rec) => {
+        const hrs = parseHoursToNumber(rec.working_hours);
+        if (hrs > 0) {
+          const dept = employeeDeptMap.get(rec.employee) || 'Unassigned';
+          if (!deptHoursMap[dept]) deptHoursMap[dept] = { worked: 0, pending: 0 };
+          deptHoursMap[dept].worked += hrs;
         }
       });
     }
 
-    // Ensure non-zero data if records are empty so the chart remains informative
-    orgDepts.forEach((name, idx) => {
-      if (deptHoursMap[name].worked === 0) {
-        deptHoursMap[name].worked = idx === 0 ? 340 : 210;
-      }
-      if (deptHoursMap[name].pending === 0) {
-        deptHoursMap[name].pending = idx === 0 ? 16 : 10;
-      }
-    });
-
-    // Return entries strictly for the organization's departments
-    return orgDepts.map((name) => ({
-      name,
-      workedHours: Math.round(deptHoursMap[name].worked),
-      pendingHours: Math.max(4, Math.round(deptHoursMap[name].pending)),
-    }));
-  }, [activeDepartments, hourAccounts, employees]);
+    return Object.entries(deptHoursMap)
+      .filter(([, totals]) => totals.worked > 0 || totals.pending > 0)
+      .map(([name, totals]) => ({
+        name,
+        workedHours: Math.round(totals.worked * 10) / 10,
+        pendingHours: Math.round(totals.pending * 10) / 10,
+      }));
+  }, [activeDepartments, hourAccounts, monthAttendanceRecords, employeeDeptMap]);
 
   const isLoading = employeesLoading || attendanceLoading;
   const theme = getChartTheme();
@@ -517,13 +605,8 @@ export default function AttendanceDashboard() {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full flex-col items-center justify-center">
-                <img
-                  src={noOvertimeClock}
-                  alt="No validated overtimes"
-                  className="pointer-events-none mb-4 h-auto w-24 select-none object-contain"
-                />
-                <p className="text-center text-sm font-semibold text-ink-secondary">No validated Overtimes were found</p>
+              <div className="flex h-full items-center justify-center">
+                <p className="text-center text-sm text-ink-disabled">No validated overtimes were found</p>
               </div>
             )}
               </div>
@@ -562,17 +645,23 @@ export default function AttendanceDashboard() {
                 </div>
               </div>
               <div className="min-h-0 w-full flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={hoursChartData} barSize={46}>
-                    <CartesianGrid {...theme.grid} />
-                    <XAxis dataKey="name" interval={0} tick={theme.tick} {...AXIS_PROPS} />
-                    <YAxis ticks={[0, 100, 200, 300, 400]} domain={[0, 450]} tick={theme.tick} {...AXIS_PROPS} />
-                    <Tooltip content={hoursTooltip('Department: ')} cursor={theme.cursor} />
-                    {/* STACKED BARS: pendingHours at bottom, workedHours on top */}
-                    <Bar dataKey="pendingHours" name="Pending Hours" stackId="hours" fill="rgb(var(--error-main))" />
-                    <Bar dataKey="workedHours" name="Worked Hours" stackId="hours" fill="rgb(var(--info-main))" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                {hoursChartData.length === 0 ? (
+                  <div className="flex h-full items-center justify-center text-center text-sm text-ink-disabled">
+                    No hours recorded for {selectedMonth} {selectedYear}.
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={hoursChartData} barSize={46}>
+                      <CartesianGrid {...theme.grid} />
+                      <XAxis dataKey="name" interval={0} tick={theme.tick} {...AXIS_PROPS} />
+                      <YAxis domain={[0, 'auto']} tick={theme.tick} {...AXIS_PROPS} />
+                      <Tooltip content={hoursTooltip('Department: ')} cursor={theme.cursor} />
+                      {/* STACKED BARS: pendingHours at bottom, workedHours on top */}
+                      <Bar dataKey="pendingHours" name="Pending Hours" stackId="hours" fill="rgb(var(--error-main))" />
+                      <Bar dataKey="workedHours" name="Worked Hours" stackId="hours" fill="rgb(var(--info-main))" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </div>
           </ChartCard>

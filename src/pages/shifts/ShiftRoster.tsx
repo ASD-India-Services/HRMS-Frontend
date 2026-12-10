@@ -7,39 +7,22 @@
 import { HRMSTable } from '@/components/DataTable/HRMSTable';
 import { useState, useMemo } from 'react';
 import { useShiftAssignments } from '@/hooks/useShifts';
+import { useCompanyLeaves } from '@/hooks/useCompanyLeaves';
 import { ShiftCard } from './components/ShiftCard';
 import type { ShiftAssignment } from '@/types/shift';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/EmptyState';
 import { WeekNavigator } from './components/WeekNavigator';
+import {
+  DAY_LABELS,
+  extractCompanyLeaves,
+  getWeekDays,
+  getWeekStart,
+  isCompanyLeaveDate,
+  toDateString,
+} from './components/dateUtils';
 import { formatDate } from '@/utils/formatters';
-
-/** Get the Monday of the week containing a given date. */
-function getWeekStart(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-/** Format a date as YYYY-MM-DD. */
-function toDateString(date: Date): string {
-  return date.toISOString().split('T')[0];
-}
-
-/** Get array of 7 dates starting from the given Monday. */
-function getWeekDays(monday: Date): Date[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    return d;
-  });
-}
-
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function ShiftRoster() {
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()));
@@ -63,7 +46,10 @@ export function ShiftRoster() {
   const isForbidden =
     (error as { response?: { status?: number } } | null)?.response?.status === 403;
 
-  const assignments = data?.results ?? [];
+  const { data: companyLeavesData } = useCompanyLeaves({ page_size: 200 });
+  const companyLeaves = useMemo(() => extractCompanyLeaves(companyLeavesData), [companyLeavesData]);
+
+  const assignments = useMemo(() => data?.results ?? [], [data]);
 
   // Group assignments by employee
   const employeeMap = useMemo(() => {
@@ -181,9 +167,10 @@ export function ShiftRoster() {
                   </td>
                   {weekDays.map((date) => {
                     const dateStr = toDateString(date);
-                    const dayAssignments = empAssignments.filter((a) =>
-                      isActiveOnDate(a, date),
-                    );
+                    const isCompanyLeave = isCompanyLeaveDate(date, companyLeaves);
+                    const dayAssignments = isCompanyLeave
+                      ? []
+                      : empAssignments.filter((a) => isActiveOnDate(a, date));
                     const isToday = dateStr === today;
 
                     return (
@@ -194,7 +181,9 @@ export function ShiftRoster() {
                         }`}
                       >
                         {dayAssignments.length === 0 ? (
-                          <span className="text-xs text-grey-300">—</span>
+                          <span className="text-xs text-grey-300">
+                            {isCompanyLeave ? 'Off' : '—'}
+                          </span>
                         ) : (
                           <div className="flex flex-col gap-0.5">
                             {dayAssignments.map((a) => (

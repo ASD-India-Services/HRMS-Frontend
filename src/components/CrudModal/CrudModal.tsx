@@ -33,7 +33,7 @@ export interface FieldConfig {
   /** Display label */
   label: string;
   /** Input type */
-  type: 'text' | 'textarea' | 'select' | 'date' | 'number' | 'checkbox' | 'time';
+  type: 'text' | 'textarea' | 'select' | 'date' | 'number' | 'checkbox' | 'time' | 'url';
   /** Placeholder text */
   placeholder?: string;
   /** Whether the field is required */
@@ -125,7 +125,7 @@ export function CrudModal({
     fields.forEach((field) => {
       if (field.required) {
         const val = formData[field.key];
-        if (val === '' || val === null || val === undefined) {
+        if (val === '' || val === null || val === undefined || (typeof val === 'string' && val.trim() === '')) {
           newErrors[field.key] = `${field.label} is required`;
         }
       }

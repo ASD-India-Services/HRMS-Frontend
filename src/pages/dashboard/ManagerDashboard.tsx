@@ -15,6 +15,8 @@ import { Can } from '@/components/Can';
 import { ButtonLink } from '@/components/ui/Button';
 import { Iconify } from '@/components/Iconify';
 import type { DateRange } from './DateRangeFilter';
+import { AnnouncementsWidget } from './AnnouncementsWidget';
+import { CelebrationsWidget } from './CelebrationsWidget';
 
 interface ManagerDashboardProps {
   dateRange: DateRange;
@@ -44,6 +46,9 @@ export function ManagerDashboard({ dateRange }: ManagerDashboardProps) {
 
       {/* Overview Metric Cards — each gated internally by MetricsSection */}
       <MetricsSection />
+
+      <AnnouncementsWidget />
+      <CelebrationsWidget />
 
       {/* Analytics Charts — each gated internally by ChartsGrid */}
       <ChartsGrid dateRange={dateRange} />

@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@platform/auth-sdk';
 import {
   CheckIcon,
   LoaderIcon,
@@ -35,14 +37,6 @@ export interface AccessibilityFeatureItem {
 }
 
 const DEFAULT_FEATURES: AccessibilityFeatureItem[] = [
-  {
-    id: 'default_employee_view',
-    label: 'Default Employee View',
-    restrict_all: false, // matches user screenshot where it is toggled OFF
-    filters: {
-      employee_type: 'Permanent',
-    },
-  },
   {
     id: 'default_employee_detailed_view',
     label: 'Default Employee Detailed View',
@@ -114,17 +108,112 @@ function SwitchToggle({
   );
 }
 
+const DEFAULT_DEPARTMENT_OPTIONS = [
+  'IT',
+  'IT Support',
+  'Human Resources',
+  'Finance',
+  'Operations',
+  'Marketing',
+  'Sales',
+];
+
+const DEFAULT_DESIGNATION_OPTIONS = [
+  'Software Engineer',
+  'HR',
+  'Senior Developer',
+  'Project Manager',
+  'QA Specialist',
+  'Accountant',
+];
+
+const DEFAULT_SHIFT_OPTIONS = [
+  { name: 'General Shift', label: 'General Shift (09:00 - 18:00)' },
+  { name: 'Morning Shift', label: 'Morning Shift (06:00 - 15:00)' },
+  { name: 'Afternoon Shift', label: 'Afternoon Shift (14:00 - 23:00)' },
+  { name: 'Night Shift', label: 'Night Shift (22:00 - 07:00)' },
+  { name: 'Flexible', label: 'Flexible Shift' },
+];
+
+const DEFAULT_JOB_ROLE_OPTIONS = [
+  'Entry Level',
+  'Junior',
+  'Associate',
+  'Mid-Level',
+  'Senior',
+  'Lead',
+  'Manager',
+];
+
+const DEFAULT_TAG_OPTIONS = [
+  'Core Team',
+  'Field Operations',
+  'HQ',
+  'Remote',
+  'Contractor',
+];
+
+const DEFAULT_EMPLOYEE_TYPE_OPTIONS = [
+  'Permanent',
+  'Contract',
+  'Probationary',
+  'Internship',
+  'Part-Time',
+  'Freelance',
+];
+
+const DEFAULT_WORK_TYPE_OPTIONS = [
+  'Full-Time',
+  'Part-Time',
+  'On-site',
+  'Remote',
+  'Hybrid',
+];
+
+const DEFAULT_PERMISSION_OPTIONS = [
+  'Standard User',
+  'Department Approver',
+  'Manager View',
+  'Administrator',
+];
+
+const ACCESSIBILITY_SELECT_CLASS =
+  'bg-surface-paper text-ink-primary [&>option]:bg-surface-paper [&>option]:text-ink-primary';
+
+function extractListData(payload: any): any[] {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload.results)) return payload.results;
+  if (Array.isArray(payload.data)) return payload.data;
+  return [];
+}
+
+function readLocalOptionNames(storageKey: string): string[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item: any) => (typeof item === 'string' ? item : item?.name || item?.title || ''))
+      .map((v: string) => v.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 export function AccessibilityTab() {
+  const { isAuthenticated } = useAuth();
   const { data: settings, isLoading, isError, error } = useHRSettings();
   const updateMutation = useUpdateHRSettings();
 
   // Features list
   const [features, setFeatures] = useState<AccessibilityFeatureItem[]>(DEFAULT_FEATURES);
 
-  // Expanded items (default_employee_view expanded as in screenshot)
+  // Expanded items
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
-    default_employee_view: true,
-    default_employee_detailed_view: false,
+    default_employee_detailed_view: true,
     can_view_gender_chart: false,
   });
 
@@ -148,64 +237,151 @@ export function AccessibilityTab() {
   const [savingLocation, setSavingLocation] = useState(false);
   const [savedLocation, setSavedLocation] = useState(false);
 
-  // Dynamic dropdown options fetched from backend
-  const [departmentOptions, setDepartmentOptions] = useState<string[]>([
-    'IT',
-    'IT Support',
-    'Human Resources',
-    'Finance',
-    'Operations',
-    'Marketing',
-    'Sales',
-  ]);
-  const [designationOptions, setDesignationOptions] = useState<string[]>([
-    'Software Engineer',
-    'HR',
-    'Senior Developer',
-    'Project Manager',
-    'QA Specialist',
-    'Accountant',
-  ]);
-  const [employeeOptions, setEmployeeOptions] = useState<{ id: string; name: string }[]>([]);
+  // Fetch live dropdown options using React Query gated on authentication
+  const { data: employeeOptions = [], isLoading: employeesLoading } = useQuery<
+    { id: string; name: string }[]
+  >({
+    queryKey: ['accessibility-employee-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await api.get('/api/v1/employees/', { params: { page_size: 500 } });
+      return extractListData(res.data)
+        .filter((e: any) => e?.id)
+        .map((e: any) => {
+          const fullName =
+            [e.first_name, e.last_name].filter(Boolean).join(' ').trim() ||
+            e.full_name ||
+            e.email ||
+            String(e.id);
+          const empCode = e.employee_id || String(e.id).slice(0, 6);
+          return {
+            id: String(e.id),
+            name: `${fullName} (${empCode})`,
+          };
+        });
+    },
+  });
 
-  // Fetch real backend options on mount
-  useEffect(() => {
-    async function fetchSelectOptions() {
+  const { data: fetchedDepartments = [] } = useQuery<string[]>({
+    queryKey: ['accessibility-department-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await api.get('/api/v1/departments/', { params: { page_size: 500 } });
+      return extractListData(res.data)
+        .map((d: any) => String(d?.name || '').trim())
+        .filter(Boolean);
+    },
+  });
+
+  const { data: fetchedDesignations = [] } = useQuery<string[]>({
+    queryKey: ['accessibility-designation-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await api.get('/api/v1/designations/', { params: { page_size: 500 } });
+      return extractListData(res.data)
+        .map((d: any) => String(d?.name || d?.title || '').trim())
+        .filter(Boolean);
+    },
+  });
+
+  const { data: fetchedShifts = [] } = useQuery<{ name: string; label: string }[]>({
+    queryKey: ['accessibility-shift-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await api.get('/api/v1/shifts/types/', { params: { page_size: 500 } });
+      return extractListData(res.data)
+        .filter((s: any) => Boolean(s?.name))
+        .map((s: any) => ({
+          name: String(s.name).trim(),
+          label:
+            s.start_time && s.end_time
+              ? `${s.name} (${String(s.start_time).slice(0, 5)} - ${String(s.end_time).slice(0, 5)})`
+              : String(s.name).trim(),
+        }));
+    },
+  });
+
+  const { data: fetchedGrades = [] } = useQuery<string[]>({
+    queryKey: ['accessibility-grade-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await api.get('/api/v1/employee-grades/', { params: { page_size: 500 } });
+      return extractListData(res.data)
+        .map((g: any) => String(g?.name || '').trim())
+        .filter(Boolean);
+    },
+  });
+
+  const { data: fetchedEmploymentTypes = [] } = useQuery<string[]>({
+    queryKey: ['accessibility-employment-type-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
       try {
-        const [deptRes, desigRes, empRes] = await Promise.allSettled([
-          api.get('/api/v1/departments/'),
-          api.get('/api/v1/designations/'),
-          api.get('/api/v1/employees/?page_size=100'),
-        ]);
-
-        if (deptRes.status === 'fulfilled' && deptRes.value.data) {
-          const depts = (deptRes.value.data.results || deptRes.value.data).map(
-            (d: any) => d.name
-          );
-          if (depts.length > 0) setDepartmentOptions(depts);
-        }
-
-        if (desigRes.status === 'fulfilled' && desigRes.value.data) {
-          const desigs = (desigRes.value.data.results || desigRes.value.data).map(
-            (d: any) => d.name
-          );
-          if (desigs.length > 0) setDesignationOptions(desigs);
-        }
-
-        if (empRes.status === 'fulfilled' && empRes.value.data) {
-          const emps = (empRes.value.data.results || empRes.value.data).map((e: any) => ({
-            id: e.id,
-            name: `${e.first_name || ''} ${e.last_name || ''} (${e.employee_id || e.id.slice(0, 6)})`.trim(),
-          }));
-          if (emps.length > 0) setEmployeeOptions(emps);
-        }
+        const res = await api.get('/api/v1/employment-types/', { params: { page_size: 500 } });
+        return extractListData(res.data)
+          .map((t: any) => String(t?.name || '').trim())
+          .filter(Boolean);
       } catch {
-        // Fallbacks remain intact
+        return [];
       }
-    }
+    },
+  });
 
-    fetchSelectOptions();
+  const { data: fetchedRoleNames = [] } = useQuery<string[]>({
+    queryKey: ['accessibility-role-options'],
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      try {
+        const res = await api.get('/api/v1/roles/', { params: { page_size: 500 } });
+        return extractListData(res.data)
+          .map((r: any) => String(r?.name || '').trim())
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const departmentOptions =
+    fetchedDepartments.length > 0 ? fetchedDepartments : DEFAULT_DEPARTMENT_OPTIONS;
+  const designationOptions =
+    fetchedDesignations.length > 0 ? fetchedDesignations : DEFAULT_DESIGNATION_OPTIONS;
+  const shiftOptions = fetchedShifts.length > 0 ? fetchedShifts : DEFAULT_SHIFT_OPTIONS;
+  const jobRoleOptions = fetchedGrades.length > 0 ? fetchedGrades : DEFAULT_JOB_ROLE_OPTIONS;
+
+  const tagOptions = useMemo(() => {
+    if (Array.isArray(settings?.history_tags) && settings.history_tags.length > 0) {
+      const configured = settings.history_tags
+        .map((tag: any) => (typeof tag === 'string' ? tag : tag?.title || tag?.name || ''))
+        .map((v: string) => v.trim())
+        .filter(Boolean);
+      if (configured.length > 0) return Array.from(new Set(configured));
+    }
+    return DEFAULT_TAG_OPTIONS;
+  }, [settings?.history_tags]);
+
+  const employeeTypeOptions = useMemo(() => {
+    const localTypes = readLocalOptionNames('hrms_employee_types_settings');
+    return Array.from(
+      new Set([...fetchedEmploymentTypes, ...localTypes, ...DEFAULT_EMPLOYEE_TYPE_OPTIONS])
+    );
+  }, [fetchedEmploymentTypes]);
+
+  const workTypeOptions = useMemo(() => {
+    const localWorkTypes = readLocalOptionNames('hrms_work_types');
+    return Array.from(new Set([...localWorkTypes, ...DEFAULT_WORK_TYPE_OPTIONS]));
   }, []);
+
+  const permissionOptions = useMemo(() => {
+    return Array.from(new Set([...DEFAULT_PERMISSION_OPTIONS, ...fetchedRoleNames]));
+  }, [fetchedRoleNames]);
 
   // Sync state from server settings
   useEffect(() => {
@@ -223,7 +399,7 @@ export function AccessibilityTab() {
               return {
                 ...f,
                 restrict_all: typeof serverEntry === 'boolean' ? serverEntry : !!serverEntry.restrict_all,
-                filters: (serverEntry && serverEntry.filters) ? { ...serverEntry.filters } : { ...f.filters },
+                filters: (serverEntry && serverEntry.filters) ? { ...serverEntry.filters } : {},
               };
             }
             return f;
@@ -271,12 +447,12 @@ export function AccessibilityTab() {
       prev.map((f) =>
         f.id === featureId
           ? {
-              ...f,
-              filters: {
-                ...f.filters,
-                [field]: value,
-              },
-            }
+            ...f,
+            filters: {
+              ...f.filters,
+              [field]: value,
+            },
+          }
           : f
       )
     );
@@ -299,10 +475,16 @@ export function AccessibilityTab() {
   const persistFeatures = async (updatedList: AccessibilityFeatureItem[]) => {
     const payloadMap: Record<string, any> = {};
     updatedList.forEach((f) => {
+      const cleanedFilters: CategoryFilters = {};
+      Object.entries(f.filters || {}).forEach(([key, val]) => {
+        if (typeof val === 'string' && val.trim()) {
+          cleanedFilters[key as keyof CategoryFilters] = val;
+        }
+      });
       payloadMap[f.id] = {
         label: f.label,
         restrict_all: f.restrict_all,
-        filters: f.filters || {},
+        filters: cleanedFilters,
       };
     });
 
@@ -325,9 +507,9 @@ export function AccessibilityTab() {
       const nextFeatures = features.map((f) =>
         f.id === clearFilterTarget.id
           ? {
-              ...f,
-              filters: {},
-            }
+            ...f,
+            filters: {},
+          }
           : f
       );
       setFeatures(nextFeatures);
@@ -388,7 +570,7 @@ export function AccessibilityTab() {
       )}
 
       {/* ─── Main Restriction Accordion List ─────────────────────────────── */}
-      <div className="rounded-2xl border border-divider bg-surface-paper shadow-xs divide-y divide-divider overflow-hidden">
+      <div className="rounded-2xl border border-divider bg-surface-paper shadow-xs divide-y divide-divider">
         {features.map((item) => {
           const isExpanded = !!expandedIds[item.id];
           const isMenuOpen = activeActionsId === item.id;
@@ -504,16 +686,27 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.employee || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'employee', e.target.value)
                               }
                             >
-                              <option value="">Select Employee</option>
+                              <option value="">
+                                {employeesLoading
+                                  ? 'Loading employees...'
+                                  : employeeOptions.length === 0
+                                    ? 'No employees available'
+                                    : 'Select Employee'}
+                              </option>
                               {employeeOptions.map((emp) => (
                                 <option key={emp.id} value={emp.id}>
                                   {emp.name}
                                 </option>
                               ))}
+                              {filters.employee &&
+                                !employeeOptions.some((emp) => emp.id === filters.employee) && (
+                                  <option value={filters.employee}>{filters.employee}</option>
+                                )}
                             </Select>
                           </div>
 
@@ -524,6 +717,7 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.department || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'department', e.target.value)
                               }
@@ -534,27 +728,37 @@ export function AccessibilityTab() {
                                   {dept}
                                 </option>
                               ))}
+                              {filters.department &&
+                                !departmentOptions.includes(filters.department) && (
+                                  <option value={filters.department}>{filters.department}</option>
+                                )}
                             </Select>
                           </div>
 
-                          {/* 3. Employee Type (Permanent in screenshot) */}
+                          {/* 3. Employee Type */}
                           <div>
                             <label className="block text-sm font-semibold text-ink-primary mb-1.5">
                               Employee Type
                             </label>
                             <Select
                               value={filters.employee_type || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'employee_type', e.target.value)
                               }
                             >
                               <option value="">Select Employee Type</option>
-                              <option value="Permanent">Permanent</option>
-                              <option value="Contract">Contract</option>
-                              <option value="Probationary">Probationary</option>
-                              <option value="Internship">Internship</option>
-                              <option value="Part-Time">Part-Time</option>
-                              <option value="Freelance">Freelance</option>
+                              {employeeTypeOptions.map((empType) => (
+                                <option key={empType} value={empType}>
+                                  {empType}
+                                </option>
+                              ))}
+                              {filters.employee_type &&
+                                !employeeTypeOptions.includes(filters.employee_type) && (
+                                  <option value={filters.employee_type}>
+                                    {filters.employee_type}
+                                  </option>
+                                )}
                             </Select>
                           </div>
 
@@ -565,16 +769,20 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.tags || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'tags', e.target.value)
                               }
                             >
                               <option value="">Select Tag</option>
-                              <option value="Core Team">Core Team</option>
-                              <option value="Field Operations">Field Operations</option>
-                              <option value="HQ">HQ</option>
-                              <option value="Remote">Remote</option>
-                              <option value="Contractor">Contractor</option>
+                              {tagOptions.map((tag) => (
+                                <option key={tag} value={tag}>
+                                  {tag}
+                                </option>
+                              ))}
+                              {filters.tags && !tagOptions.includes(filters.tags) && (
+                                <option value={filters.tags}>{filters.tags}</option>
+                              )}
                             </Select>
                           </div>
 
@@ -585,15 +793,21 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.permissions || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'permissions', e.target.value)
                               }
                             >
                               <option value="">Select Permission</option>
-                              <option value="Standard User">Standard User</option>
-                              <option value="Department Approver">Department Approver</option>
-                              <option value="Manager View">Manager View</option>
-                              <option value="Administrator">Administrator</option>
+                              {permissionOptions.map((permOpt) => (
+                                <option key={permOpt} value={permOpt}>
+                                  {permOpt}
+                                </option>
+                              ))}
+                              {filters.permissions &&
+                                !permissionOptions.includes(filters.permissions) && (
+                                  <option value={filters.permissions}>{filters.permissions}</option>
+                                )}
                             </Select>
                           </div>
                         </div>
@@ -607,6 +821,7 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.job_position || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'job_position', e.target.value)
                               }
@@ -617,6 +832,12 @@ export function AccessibilityTab() {
                                   {desig}
                                 </option>
                               ))}
+                              {filters.job_position &&
+                                !designationOptions.includes(filters.job_position) && (
+                                  <option value={filters.job_position}>
+                                    {filters.job_position}
+                                  </option>
+                                )}
                             </Select>
                           </div>
 
@@ -627,16 +848,21 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.work_type || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'work_type', e.target.value)
                               }
                             >
                               <option value="">Select Work Type</option>
-                              <option value="Full-Time">Full-Time</option>
-                              <option value="Part-Time">Part-Time</option>
-                              <option value="On-site">On-site</option>
-                              <option value="Remote">Remote</option>
-                              <option value="Hybrid">Hybrid</option>
+                              {workTypeOptions.map((workOpt) => (
+                                <option key={workOpt} value={workOpt}>
+                                  {workOpt}
+                                </option>
+                              ))}
+                              {filters.work_type &&
+                                !workTypeOptions.includes(filters.work_type) && (
+                                  <option value={filters.work_type}>{filters.work_type}</option>
+                                )}
                             </Select>
                           </div>
 
@@ -647,18 +873,20 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.job_role || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'job_role', e.target.value)
                               }
                             >
                               <option value="">Select Job Role</option>
-                              <option value="Entry Level">Entry Level</option>
-                              <option value="Junior">Junior</option>
-                              <option value="Associate">Associate</option>
-                              <option value="Mid-Level">Mid-Level</option>
-                              <option value="Senior">Senior</option>
-                              <option value="Lead">Lead</option>
-                              <option value="Manager">Manager</option>
+                              {jobRoleOptions.map((roleOpt) => (
+                                <option key={roleOpt} value={roleOpt}>
+                                  {roleOpt}
+                                </option>
+                              ))}
+                              {filters.job_role && !jobRoleOptions.includes(filters.job_role) && (
+                                <option value={filters.job_role}>{filters.job_role}</option>
+                              )}
                             </Select>
                           </div>
 
@@ -669,16 +897,20 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.shift || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'shift', e.target.value)
                               }
                             >
                               <option value="">Select Shift</option>
-                              <option value="General Shift">General Shift (09:00 - 18:00)</option>
-                              <option value="Morning Shift">Morning Shift (06:00 - 15:00)</option>
-                              <option value="Afternoon Shift">Afternoon Shift (14:00 - 23:00)</option>
-                              <option value="Night Shift">Night Shift (22:00 - 07:00)</option>
-                              <option value="Flexible">Flexible Shift</option>
+                              {shiftOptions.map((shiftOpt) => (
+                                <option key={shiftOpt.name} value={shiftOpt.name}>
+                                  {shiftOpt.label}
+                                </option>
+                              ))}
+                              {filters.shift && !shiftOptions.some((s) => s.name === filters.shift) && (
+                                <option value={filters.shift}>{filters.shift}</option>
+                              )}
                             </Select>
                           </div>
 
@@ -689,16 +921,31 @@ export function AccessibilityTab() {
                             </label>
                             <Select
                               value={filters.exclude_employees || ''}
+                              className={ACCESSIBILITY_SELECT_CLASS}
                               onChange={(e) =>
                                 handleFilterFieldChange(item.id, 'exclude_employees', e.target.value)
                               }
                             >
-                              <option value="">Select Excluded Employee</option>
+                              <option value="">
+                                {employeesLoading
+                                  ? 'Loading employees...'
+                                  : employeeOptions.length === 0
+                                    ? 'No employees available'
+                                    : 'Select Excluded Employee'}
+                              </option>
                               {employeeOptions.map((emp) => (
                                 <option key={emp.id} value={emp.id}>
                                   {emp.name}
                                 </option>
                               ))}
+                              {filters.exclude_employees &&
+                                !employeeOptions.some(
+                                  (emp) => emp.id === filters.exclude_employees
+                                ) && (
+                                  <option value={filters.exclude_employees}>
+                                    {filters.exclude_employees}
+                                  </option>
+                                )}
                             </Select>
                           </div>
                         </div>
@@ -804,7 +1051,7 @@ export function AccessibilityTab() {
             <Select
               value={intervalMinutes}
               onChange={(e) => setIntervalMinutes(parseInt(e.target.value, 10) || 30)}
-              className="mt-2.5 max-w-md"
+              className={`mt-2.5 max-w-md ${ACCESSIBILITY_SELECT_CLASS}`}
             >
               <option value={15}>15 Minutes (High Precision &amp; Frequent Verification)</option>
               <option value={30}>30 Minutes (Recommended Standard)</option>

@@ -99,32 +99,49 @@ type Tab = 'templates' | 'tasks';
 
 export default function OnboardingTemplates() {
   const [activeTab, setActiveTab] = useState<Tab>('templates');
+  const [showCreate, setShowCreate] = useState(false);
 
   return (
     <PageContainer>
-      <PageHeader title="Onboarding Management" subtitle="Create templates and assign onboarding tasks to employees" />
-
-      {/* Tabs */}
-      <Tabs
-        aria-label="Onboarding tabs"
-        items={[
-          { value: 'templates', label: 'Templates' },
-          { value: 'tasks', label: 'Tasks' },
-        ]}
-        value={activeTab}
-        onChange={setActiveTab}
+      <PageHeader
+        title="Onboarding Management"
+        subtitle="Create templates and assign onboarding tasks to employees"
+        className="!mb-0 !min-h-0"
       />
 
-      {activeTab === 'templates' && <TemplatesTab />}
-      {activeTab === 'tasks' && <TasksTab />}
+      {/* Tab filters and primary action */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          className="!m-0"
+          aria-label="Onboarding tabs"
+          items={[
+            { value: 'templates', label: 'Templates' },
+            { value: 'tasks', label: 'Tasks' },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
+        <CreateButton
+          permission="onboarding_templates.create"
+          label={activeTab === 'templates' ? 'Create Template' : 'Create Task'}
+          onClick={() => setShowCreate(true)}
+        />
+      </div>
+
+      {activeTab === 'templates' && <TemplatesTab showCreate={showCreate} setShowCreate={setShowCreate} />}
+      {activeTab === 'tasks' && <TasksTab showCreate={showCreate} setShowCreate={setShowCreate} />}
     </PageContainer>
   );
 }
 
 // ─── Templates Tab ───────────────────────────────────────────────────────────
 
-function TemplatesTab() {
-  const [showCreate, setShowCreate] = useState(false);
+interface OnboardingTabProps {
+  showCreate: boolean;
+  setShowCreate: (open: boolean) => void;
+}
+
+function TemplatesTab({ showCreate, setShowCreate }: OnboardingTabProps) {
   const [editRecord, setEditRecord] = useState<Record<string, unknown> | null>(null);
   const [editLoading, setEditLoading] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -173,9 +190,6 @@ function TemplatesTab() {
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <CreateButton permission="onboarding_templates.create" label="Create Template" onClick={() => setShowCreate(true)} />
-      </div>
       <FilterBar filters={templateFilters} values={filterValues} onChange={setFilter} onClearAll={clearFilters} />
       <DataTable queryResult={queryResult} columns={columnsWithActions} />
       {queryResult.data && queryResult.data.count > 0 && <Pagination page={page} pageSize={pageSize} totalCount={queryResult.data.count} onPageChange={setPage} onPageSizeChange={setPageSize} />}
@@ -189,8 +203,7 @@ function TemplatesTab() {
 
 // ─── Tasks Tab ───────────────────────────────────────────────────────────────
 
-function TasksTab() {
-  const [showCreate, setShowCreate] = useState(false);
+function TasksTab({ showCreate, setShowCreate }: OnboardingTabProps) {
   const [editRecord, setEditRecord] = useState<Record<string, unknown> | null>(null);
   const [editLoading, setEditLoading] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -238,9 +251,6 @@ function TasksTab() {
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <CreateButton permission="onboarding_templates.create" label="Create Task" onClick={() => setShowCreate(true)} />
-      </div>
       <FilterBar filters={taskFilters} values={filterValues} onChange={setFilter} onClearAll={clearFilters} />
       <DataTable queryResult={queryResult} columns={columnsWithActions} />
       {queryResult.data && queryResult.data.count > 0 && <Pagination page={page} pageSize={pageSize} totalCount={queryResult.data.count} onPageChange={setPage} onPageSizeChange={setPageSize} />}

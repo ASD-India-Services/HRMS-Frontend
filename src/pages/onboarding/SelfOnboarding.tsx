@@ -712,9 +712,6 @@ function DocumentUploadForm({
           Selected: {file.name} ({(file.size / 1024).toFixed(1)} KB)
         </p>
       )}
-      <p className="mt-1 text-xs text-ink-disabled">
-        Accepted formats: PDF, JPG, PNG. Max size: 5 MB.
-      </p>
       <FieldError errors={errors} field="id_proof" />
     </div>
   );

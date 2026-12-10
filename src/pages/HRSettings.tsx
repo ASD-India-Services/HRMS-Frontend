@@ -68,6 +68,7 @@ export default function HRSettings() {
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [copiedEmbed, setCopiedEmbed] = useState(false);
 
   const [embedMode, setEmbedMode] = useState<'widget' | 'iframe'>('widget');
@@ -135,7 +136,8 @@ export default function HRSettings() {
             compensatory_leave_allow_weekend: true,
             compensatory_leave_validity_days: 60,
           },
-          attendance_settings: data.attendance_settings || {
+          attendance_settings: {
+            ...(data.attendance_settings || {}),
             web_shift_end_confirmation: {
               enabled: true,
               shift_end_buffer_minutes: 15,
@@ -143,6 +145,7 @@ export default function HRSettings() {
               recheck_interval_minutes: 30,
               max_continue_prompts: 3,
               auto_checkout_timestamp_policy: 'shift_end_time',
+              ...(data.attendance_settings?.web_shift_end_confirmation || {}),
             },
           },
         });
@@ -214,12 +217,18 @@ export default function HRSettings() {
 
   const handleSave = async () => {
     setSaving(true);
+    setSaved(false);
+    setSaveError('');
     try {
-      // Django's DateField rejects "", so an unset date must go as null.
-      await api.put(ENDPOINT, { ...form, fiscal_year_start: form.fiscal_year_start || null });
+      const payload = {
+        ...form,
+        fiscal_year_start: form.fiscal_year_start || null,
+      };
+      await api.patch(ENDPOINT, payload);
       setSaved(true);
-    } catch {
-      // Handle error silently or add error state if needed
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      setSaveError(error.response?.data?.detail || 'Failed to save HR settings.');
     } finally {
       setSaving(false);
     }
@@ -300,69 +309,6 @@ export default function HRSettings() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="embed_code" className="block text-sm font-medium text-ink-primary">
-                Careers Website Embed
-              </label>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant={embedMode === 'widget' ? 'soft' : 'text'}
-                  color={embedMode === 'widget' ? 'primary' : 'inherit'}
-                  size="small"
-                  onClick={() => setEmbedMode('widget')}
-                >
-                  JS Widget
-                </Button>
-                <Button
-                  variant={embedMode === 'iframe' ? 'soft' : 'text'}
-                  color={embedMode === 'iframe' ? 'primary' : 'inherit'}
-                  size="small"
-                  onClick={() => setEmbedMode('iframe')}
-                >
-                  iFrame
-                </Button>
-                <a
-                  href="/test-widget.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary-main hover:text-primary-dark"
-                  title="Test Drop-In Demo in simulated company page"
-                >
-                  Demo <Iconify icon="external" width={14} />
-                </a>
-                <a
-                  href="/careers/embed"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary-main hover:text-primary-dark"
-                  title="Open live preview in new tab"
-                >
-                  Preview <Iconify icon="external" width={14} />
-                </a>
-                <Button variant="soft" size="small" startIcon={<Iconify icon={copiedEmbed ? 'check' : 'copy'} />} onClick={handleCopyEmbed}>
-                  {copiedEmbed ? 'Copied!' : 'Copy Code'}
-                </Button>
-              </div>
-            </div>
-            <div className="relative">
-              <Textarea
-                id="embed_code"
-                rows={3}
-                readOnly
-                value={embedCodeSnippet}
-                onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-                className="font-mono cursor-pointer"
-                title="Click to select all and copy embed code"
-              />
-            </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              {embedMode === 'widget'
-                ? 'Option 2 (Recommended): Paste this 15 KB snippet into your website blank careers section to inject native job cards.'
-                : 'Option 1: Paste this responsive iframe into your existing website.'}
-            </p>
-          </div>
-
-          <div>
             <label htmlFor="fiscal_year_start" className="mb-1 block text-sm font-medium text-ink-primary">Fiscal Year Start</label>
             <Input
               id="fiscal_year_start"
@@ -394,7 +340,7 @@ export default function HRSettings() {
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label htmlFor="location_check_interval_minutes" className="mb-1 block text-sm font-medium text-ink-primary">
               Mobile Location Check Interval
             </label>
@@ -408,9 +354,6 @@ export default function HRSettings() {
               <option value={45}>45 Minutes</option>
               <option value={60}>60 Minutes (Battery Saver)</option>
             </Select>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Interval at which the mobile app checks whether a checked-in employee is inside the office.
-            </p>
           </div>
         </div>
 
@@ -422,6 +365,109 @@ export default function HRSettings() {
             {saving ? 'Saving...' : 'Save Settings'}
           </Button>
           {saved && <span className="text-sm text-success-main">Settings saved successfully.</span>}
+        </div>
+      </Card>
+
+      {/* Careers Website Embed */}
+      <Card className="mt-8 p-6">
+        <div className="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <Iconify icon="code" width={22} className="text-primary-main" />
+              <h2 className="text-lg font-semibold text-ink-primary">Careers Website Embed</h2>
+            </div>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Embed your open job postings directly on your company website using a lightweight script widget or responsive iFrame.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <a
+              href="/test-widget.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-divider bg-surface-paper px-3 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:border-primary-main/40 hover:bg-surface-neutral"
+              title="Test Drop-In Demo in simulated company page"
+            >
+              <Iconify icon="external" width={14} className="text-primary-main" />
+              Demo
+            </a>
+            <a
+              href="/careers/embed"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-divider bg-surface-paper px-3 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:border-primary-main/40 hover:bg-surface-neutral"
+              title="Open live preview in new tab"
+            >
+              <Iconify icon="eye" width={14} className="text-primary-main" />
+              Preview
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Careers embed mode"
+            className="inline-flex w-fit items-center gap-1 rounded-xl border border-divider bg-surface-neutral p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={embedMode === 'widget'}
+              onClick={() => setEmbedMode('widget')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${embedMode === 'widget'
+                ? 'bg-surface-paper text-ink-primary shadow-sm'
+                : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+            >
+              <span>JS Widget</span>
+              <span className="rounded-full bg-primary-lighter px-2 py-0.5 text-[11px] font-semibold text-primary-dark">
+                Recommended
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={embedMode === 'iframe'}
+              onClick={() => setEmbedMode('iframe')}
+              className={`inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${embedMode === 'iframe'
+                ? 'bg-surface-paper text-ink-primary shadow-sm'
+                : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+            >
+              iFrame
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant="soft"
+            color="primary"
+            size="small"
+            startIcon={<Iconify icon={copiedEmbed ? 'check' : 'copy'} width={16} />}
+            onClick={handleCopyEmbed}
+          >
+            {copiedEmbed ? 'Copied!' : 'Copy Code'}
+          </Button>
+        </div>
+
+        <div className="mt-4">
+          <label
+            htmlFor="embed_code"
+            className="mb-1.5 flex items-center justify-between text-xs font-medium text-ink-secondary"
+          >
+            <span>{embedMode === 'widget' ? 'JavaScript Widget Snippet' : 'Responsive iFrame Snippet'}</span>
+            <span>Click snippet to select all</span>
+          </label>
+          <Textarea
+            id="embed_code"
+            rows={embedMode === 'widget' ? 4 : 6}
+            readOnly
+            value={embedCodeSnippet}
+            onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+            className="w-full resize-none rounded-xl border-divider bg-surface-neutral/40 px-4 py-3 font-mono text-xs leading-relaxed text-ink-primary cursor-pointer"
+            title="Click to select all and copy embed code"
+          />
         </div>
       </Card>
 
@@ -473,9 +519,6 @@ export default function HRSettings() {
                 value={form.attendance_settings?.web_shift_end_confirmation?.shift_end_buffer_minutes ?? 15}
                 onChange={(e) => handleWebShiftConfigChange('shift_end_buffer_minutes', parseInt(e.target.value, 10) || 0)}
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                Minutes to wait after scheduled shift ends before showing the confirmation prompt (e.g. 15 mins).
-              </p>
             </div>
 
             {/* 2. Unanswered Prompt Countdown */}
@@ -491,9 +534,6 @@ export default function HRSettings() {
                 value={form.attendance_settings?.web_shift_end_confirmation?.unanswered_timeout_minutes ?? 5}
                 onChange={(e) => handleWebShiftConfigChange('unanswered_timeout_minutes', parseInt(e.target.value, 10) || 5)}
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                How long the pop-up modal waits for employee response before automatically checking out and logging out.
-              </p>
             </div>
 
             {/* 3. Re-prompt Interval */}
@@ -509,9 +549,6 @@ export default function HRSettings() {
                 value={form.attendance_settings?.web_shift_end_confirmation?.recheck_interval_minutes ?? 30}
                 onChange={(e) => handleWebShiftConfigChange('recheck_interval_minutes', parseInt(e.target.value, 10) || 30)}
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                If the employee clicks &quot;Continue Working&quot; (overtime), re-check and prompt again after this interval.
-              </p>
             </div>
 
             {/* 4. Maximum Continue Reminders */}
@@ -527,9 +564,6 @@ export default function HRSettings() {
                 value={form.attendance_settings?.web_shift_end_confirmation?.max_continue_prompts ?? 3}
                 onChange={(e) => handleWebShiftConfigChange('max_continue_prompts', parseInt(e.target.value, 10) || 3)}
               />
-              <p className="mt-1 text-xs text-ink-secondary">
-                Maximum number of times an employee can extend their shift before check-out is required.
-              </p>
             </div>
 
             {/* 5. Auto-Checkout Stamped Time Policy */}
@@ -546,9 +580,6 @@ export default function HRSettings() {
                 <option value="prompt_time">Prompt Trigger Time (Shift End + Buffer e.g. 06:15 PM)</option>
                 <option value="timeout_time">Exact Moment Timeout Expired (e.g. 06:20 PM)</option>
               </Select>
-              <p className="mt-1 text-xs text-ink-secondary">
-                Timestamp recorded as check-out when employee left without answering the confirmation prompt.
-              </p>
             </div>
           </div>
         </div>
@@ -558,6 +589,7 @@ export default function HRSettings() {
             {saving ? 'Saving...' : 'Save Shift Confirmation Rules'}
           </Button>
           {saved && <span className="text-sm text-success-main">Settings saved successfully.</span>}
+          {saveError && <span className="text-sm text-error-main">{saveError}</span>}
         </div>
       </Card>
 
@@ -573,8 +605,8 @@ export default function HRSettings() {
           {emailConfig?.configured && (
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${emailConfig.is_verified
-                  ? 'bg-success-lighter text-success-dark'
-                  : 'bg-warning-lighter text-warning-dark'
+                ? 'bg-success-lighter text-success-dark'
+                : 'bg-warning-lighter text-warning-dark'
                 }`}
             >
               {emailConfig.is_verified ? (<><Iconify icon="check" width={14} className="mr-1" />Verified</>) : 'Not Verified'}
@@ -752,10 +784,10 @@ export default function HRSettings() {
       {/* Test Email Modal */}
       {showTestModal && (
         <Modal open onClose={() => {
-                  setShowTestModal(false);
-                  setTestResult(null);
-                  setTestEmailAddress('');
-                }} labelledBy="HRSettings-modal-title-1" size="sm" closeOnEscape={false} closeOnOverlayClick={false}>
+          setShowTestModal(false);
+          setTestResult(null);
+          setTestEmailAddress('');
+        }} labelledBy="HRSettings-modal-title-1" size="sm" closeOnEscape={false} closeOnOverlayClick={false}>
           <div className="p-6 min-h-0 flex-1 overflow-y-auto">
             <h3 id="HRSettings-modal-title-1" className="text-lg font-semibold text-ink-primary">Send Test Email</h3>
             <p className="mt-1 text-sm text-ink-secondary">

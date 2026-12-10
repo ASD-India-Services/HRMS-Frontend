@@ -38,3 +38,29 @@ export interface PaginatedShiftAssignmentResponse {
   previous: string | null;
   results: ShiftAssignment[];
 }
+
+export interface ShiftScheduleRecord {
+  id: string;
+  name: string;
+  shift_type: string;
+  shift_type_name: string;
+  shift_type_detail?: ShiftType;
+  employee: string | null;
+  employee_name: string | null;
+  department: string | null;
+  department_name: string | null;
+  geofence_location: string | null;
+  geofence_location_name: string | null;
+  geofence_location_mode: string | null;
+  start_date: string; // YYYY-MM-DD
+  end_date: string;   // YYYY-MM-DD
+  repeat_on: number[];
+  is_active: boolean;
+}
+
+export interface PaginatedShiftScheduleResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ShiftScheduleRecord[];
+}
