@@ -22,6 +22,11 @@ import { Card } from '@/components/ui/Card';
 import { Pagination } from '@/components/DataTable';
 import { formatDate } from '@/utils/formatters';
 import { useHrmsPermissionsContext } from '@/contexts/HrmsPermissionsContext';
+import { Button } from '@/components/ui/Button';
+import { Iconify } from '@/components/Iconify';
+import { Can } from '@/components/Can';
+import { ImportFromCRMModal } from './components/ImportFromCRMModal';
+
 
 const statusStyles: Record<string, string> = {
   active: 'bg-success-lighter text-success-dark',
